@@ -1254,6 +1254,7 @@ function saveBiz(){
   if(typeof LIVE!=='undefined'&&LIVE&&typeof db!=='undefined'&&db){
     try{db.collection('crm').doc('_studio').set({biz:JSON.stringify(BIZ),_ts_biz:now},{merge:true}).catch(function(e){console.warn('biz write',e);});}catch(e){}
   }
+  try{pushBridge();}catch(e){}
 }
 function bizStats(dateKey){
   var b=loadBiz();var k=dateKey||bizToday();var done=b.done[k]||{};
@@ -1294,6 +1295,17 @@ function renderBiz(){
   var moKey=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
   var incToday=bizIncomeSum(k),incWeek=bizIncomeSum(wkKey),incMonth=b.income.filter(function(r){return (r.date||'').slice(0,7)===moKey;}).reduce(function(s,r){return s+(+r.amt||0);},0),incTotal=bizIncomeSum('');
   var h='';
+  // Gemma link banner
+  if(gemmaUID){
+    h+='<div class="card" style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff9e6;">'
+      +'<div style="font-size:12px;color:var(--ink);">✓ Linked to Gemma'+(gemmaName?' as '+gemmaName:'')+' — income & business % sync automatically</div>'
+      +'<button class="btn" onclick="disconnectGemma()" style="font-size:11px;border:1px solid var(--line2);border-radius:999px;padding:6px 10px;background:#fff;">Unlink</button></div>';
+  } else {
+    h+='<div class="card" style="margin-bottom:12px;background:#fff9e6;">'
+      +'<div style="font-size:13px;font-weight:700;color:var(--ink);margin-bottom:3px;">🔗 Connect Gemma</div>'
+      +'<div style="font-size:11px;color:var(--muted);margin-bottom:9px;">Sign in once with your Gemma Google account so income &amp; your daily business % flow into Gemma automatically — no double logging.</div>'
+      +'<button class="btn" onclick="connectGemma()" style="background:var(--pink);color:#2a1e00;border:none;border-radius:999px;padding:9px 16px;font-weight:700;">Connect Gemma</button></div>';
+  }
   h+='<div class="card" style="margin-bottom:14px;text-align:center;">'
     +'<div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);">Today &middot; Business done</div>'
     +'<div style="font-size:46px;font-weight:800;color:var(--pink);line-height:1.05;margin:4px 0;">'+st.pct+'%</div>'
@@ -1344,6 +1356,24 @@ window.crmBizBridge=function(){
   (b.income||[]).forEach(function(r){income[r.date]=(income[r.date]||0)+(+r.amt||0);});
   return {bizPct:bizPct,income:income,today:{date:bizToday(),pct:bizStats().pct},updatedAt:Date.now()};
 };
+
+/* ===== GEMMA LINK — one-way push of income + business% into Gemma (life-8b09d) ===== */
+var GEMMA_CFG={apiKey:"AIzaSyAN8AKGvvpmxg1sXbf7yJEQjXCYI492yas",authDomain:"life-8b09d.firebaseapp.com",projectId:"life-8b09d",storageBucket:"life-8b09d.firebasestorage.app",messagingSenderId:"689257861908",appId:"1:689257861908:web:d4745821e30787bfb62801"};
+var gemmaApp=null,gemmaDb=null,gemmaAuth=null,gemmaUID=null,gemmaName='';
+function gemmaInit(){ if(gemmaApp)return true; if(typeof firebase==='undefined')return false;
+  try{ gemmaApp=firebase.initializeApp(GEMMA_CFG,'gemma'); gemmaDb=gemmaApp.firestore(); gemmaAuth=gemmaApp.auth();
+    gemmaAuth.onAuthStateChanged(function(u){ gemmaUID=u?u.uid:null; gemmaName=u&&u.displayName?u.displayName.split(' ')[0]:''; if(gemmaUID){pushBridge();} if(activeClient==='business')renderBiz(); });
+    return true; }catch(e){console.warn('gemma init',e);return false;} }
+function connectGemma(){ if(!gemmaInit()){if(window.toast)toast('Could not start Gemma link','bad');return;}
+  var prov=new firebase.auth.GoogleAuthProvider();
+  gemmaAuth.signInWithPopup(prov).then(function(res){ gemmaUID=res.user.uid; gemmaName=res.user.displayName?res.user.displayName.split(' ')[0]:''; if(window.toast)toast('Connected to Gemma','good'); pushBridge(); renderBiz(); })
+   .catch(function(e){ console.warn('gemma signin',e); if(window.toast)toast('Gemma sign-in failed','bad'); });
+}
+function disconnectGemma(){ if(gemmaAuth)try{gemmaAuth.signOut();}catch(e){} gemmaUID=null; renderBiz(); }
+function pushBridge(){ if(!gemmaUID||!gemmaDb)return; try{ var pl=window.crmBizBridge();
+    gemmaDb.collection('users').doc(gemmaUID).collection('data').doc('crmBridge').set({value:JSON.stringify({income:pl.income,bizPct:pl.bizPct}),ts:Date.now()}).catch(function(e){console.warn('bridge write',e);});
+  }catch(e){console.warn('pushBridge',e);} }
+try{ gemmaInit(); }catch(e){}
 
 /* =========================================================
    PWA
