@@ -1223,7 +1223,10 @@ const BIZ_CATS=[
   {k:'sales',   l:'💰 Sales & Growth', seed:['Pitch','Follow up leads','Make / push high-ticket offer']},
   {k:'vis',     l:'📣 UTS Visibility', seed:['Post proof / result / testimonial','Post on UTS daily — multiple platforms','Engage with 10 local businesses or accounts','Post BTS client or offer']},
   {k:'client',  l:'🤝 Client Comms',   seed:['Follow up approvals','Follow up payments','Check in with clients']},
-  {k:'money',   l:'🧾 Money / Biz',    seed:['Check cash','Avoid unnecessary spend','Send payment reminders','Invoice / accounts receivable check','Confirm deposits']}
+  {k:'money',   l:'🧾 Money / Biz',    seed:['Check cash','Avoid unnecessary spend','Send payment reminders','Invoice / accounts receivable check','Confirm deposits']},
+  {k:'product', l:'📦 Product',        seed:['Study ad / reel / campaign','Review inspo pages','Improve template / system','Review one edit critically','Save a creative reference','Study business psychology and positioning']},
+  {k:'bottle',  l:'🧱 Bottlenecks',    seed:['Fix bottlenecks','Improve template','Clean up workflow','Improve system','Organize assets']},
+  {k:'admin',   l:'🗂️ Admin',          seed:['Files','Email','Google Drive','Project board']}
 ];
 let BIZ=null, bizSubbed=false;
 function bizDefault(){var cats={};BIZ_CATS.forEach(function(c){cats[c.k]=c.seed.map(function(t){return {id:uid4(),t:t};});});return {cats:cats,done:{},income:[]};}
