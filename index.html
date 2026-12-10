@@ -1229,7 +1229,26 @@ const BIZ_CATS=[
   {k:'admin',   l:'🗂️ Admin',          seed:['Files','Email','Google Drive','Project board']}
 ];
 let BIZ=null, bizSubbed=false;
-function bizDefault(){var cats={};BIZ_CATS.forEach(function(c){cats[c.k]=c.seed.map(function(t){return {id:uid4(),t:t};});});return {cats:cats,done:{},income:[]};}
+function bizDefault(){var cats={};BIZ_CATS.forEach(function(c){cats[c.k]=c.seed.map(function(t){return {id:uid4(),t:t};});});return {cats:cats,done:{},income:[],deepWork:{}};}
+// Weekly Deep Work blocks (moved from Gemma)
+const DEEPWORK=[{k:'product',l:'📦 Product Improvement',h:4},{k:'bottle',l:'🧱 Bottlenecks & Systems',h:2},{k:'admin',l:'🗂️ Admin Cleanup',h:1},{k:'content',l:'🎬 Content Build',h:4}];
+function dwWeek(){var d=new Date();var y=new Date(d.getFullYear(),0,1);var wk=Math.ceil((((d-y)/86400000)+y.getDay()+1)/7);return d.getFullYear()+'-W'+String(wk).padStart(2,'0');}
+function dwGet(){var b=loadBiz();var wk=dwWeek();if(!b.deepWork[wk])b.deepWork[wk]={};return b.deepWork[wk];}
+function dwToggle(k){var w=dwGet();w[k]=w[k]||{done:false,hrs:0};w[k].done=!w[k].done;saveBiz();renderBiz();}
+function dwHrs(k,delta){var w=dwGet();w[k]=w[k]||{done:false,hrs:0};w[k].hrs=Math.max(0,Math.round((w[k].hrs+delta)*2)/2);saveBiz();renderBiz();}
+function dwHtml(){var w=dwGet();var totH=0,totT=0,doneN=0;
+  var rows=DEEPWORK.map(function(d){var s=w[d.k]||{done:false,hrs:0};totH+=s.hrs;totT+=d.h;if(s.done)doneN++;
+    return '<div style="display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap;">'
+      +'<button onclick="dwToggle(\''+d.k+'\')" style="width:22px;height:22px;border-radius:50%;flex-shrink:0;border:2px solid '+(s.done?'var(--pink)':'var(--line2)')+';background:'+(s.done?'var(--pink)':'transparent')+';cursor:pointer;color:#2a1e00;font-weight:800;line-height:1;">'+(s.done?'✓':'')+'</button>'
+      +'<span style="flex:1;min-width:130px;font-size:13px;font-weight:700;'+(s.done?'color:var(--faint);text-decoration:line-through;':'')+'">'+d.l+'<span style="font-weight:500;color:var(--muted);"> · '+d.h+'h/wk</span></span>'
+      +'<span style="display:flex;align-items:center;gap:6px;"><button onclick="dwHrs(\''+d.k+'\',-0.5)" style="width:24px;height:24px;border-radius:8px;border:1px solid var(--line2);background:#fff;cursor:pointer;">–</button>'
+      +'<span style="min-width:44px;text-align:center;font-weight:800;font-size:13px;'+(s.hrs>=d.h?'color:var(--good);':'color:var(--ink);')+'">'+s.hrs+'h</span>'
+      +'<button onclick="dwHrs(\''+d.k+'\',0.5)" style="width:24px;height:24px;border-radius:8px;border:1px solid var(--line2);background:#fff;cursor:pointer;">+</button></span></div>';}).join('');
+  return '<div class="card" style="margin-bottom:12px;">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><b style="font-size:16px;">🧠 Weekly Deep Work</b><span style="font-size:12px;color:var(--muted);">'+doneN+'/'+DEEPWORK.length+' done · '+totH+'/'+totT+'h</span></div>'
+    +'<div style="font-size:11px;color:var(--faint);margin-bottom:2px;">Resets each week ('+dwWeek()+'). Log hours and check off when the block is done.</div>'
+    +rows+'</div>';
+}
 function bizLSKey(){return 'utscrm_'+(typeof uid!=='undefined'&&uid?uid:'demo')+'_biz';}
 function loadBiz(){
   if(BIZ)return BIZ;
@@ -1237,13 +1256,13 @@ function loadBiz(){
   if(!BIZ)BIZ=bizDefault();
   // ensure every category exists (forward-compatible)
   BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});
-  if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];
+  if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};
   if(typeof LIVE!=='undefined'&&LIVE&&typeof db!=='undefined'&&db&&!bizSubbed){
     bizSubbed=true;
     try{db.collection('crm').doc('_studio').onSnapshot(function(doc){
       var d=doc.data();if(!d||!d.biz)return;
       try{var remote=JSON.parse(d.biz);var rt=d._ts_biz||0;var lt=+(localStorage.getItem(bizLSKey()+'_ts')||0);
-        if(rt>=lt){BIZ=remote;BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];
+        if(rt>=lt){BIZ=remote;BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};
           try{localStorage.setItem(bizLSKey(),JSON.stringify(BIZ));localStorage.setItem(bizLSKey()+'_ts',rt);}catch(e){}
           if(activeClient==='business')renderBiz();}
       }catch(e){}
@@ -1347,6 +1366,7 @@ function renderBiz(){
     h+='<div style="display:flex;gap:6px;margin-top:6px;"><input id="bizadd-'+c.k+'" placeholder="add task…" onkeydown="if(event.key===\'Enter\')bizAddTask(\''+c.k+'\')" style="flex:1;padding:8px;border-radius:10px;border:1px solid var(--line2);font-size:13px;"><button class="btn" onclick="bizAddTask(\''+c.k+'\')" style="background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:8px 12px;">+</button></div>';
     h+='</div>';
   });
+  h+=dwHtml();
   el.innerHTML=h;
 }
 
