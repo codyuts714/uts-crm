@@ -266,10 +266,11 @@ a:hover{text-decoration:underline}
     <h1>UTS CRM</h1>
     <p id="gateSub">Alicia Waldner · Under The Sun Studios</p>
     <div id="gateForm">
-      <div class="field"><input type="email" id="gEmail" placeholder="Email" autocomplete="username"></div>
+      <div class="field"><input type="email" id="gEmail" placeholder="Email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email"></div>
       <div class="field"><input type="password" id="gPass" placeholder="Password" autocomplete="current-password"></div>
       <button class="btn primary wide" onclick="doLogin()">Sign In</button>
       <div class="gate-msg" id="gateMsg"></div>
+      <button class="btn ghost sm" style="margin-top:6px" onclick="doReset()">Forgot password?</button>
       <button class="btn ghost sm" style="margin-top:8px" onclick="enterDemo()">Try demo mode →</button>
     </div>
   </div>
@@ -655,19 +656,31 @@ function initFirebase(){
 const hasFB=initFirebase();
 
 function doLogin(){
-  const em=document.getElementById('gEmail').value.trim();
-  const pw=document.getElementById('gPass').value;
+  const em=document.getElementById('gEmail').value.trim().toLowerCase();
+  const pw=document.getElementById('gPass').value.trim();
   const msg=document.getElementById('gateMsg');
   if(!hasFB){msg.style.color='var(--warn)';msg.textContent='No Firebase config yet — use demo mode below.';return;}
   if(!em||!pw){msg.style.color='var(--bad)';msg.textContent='Enter email + password.';return;}
   msg.style.color='var(--muted)';msg.textContent='Signing in…';
   auth.signInWithEmailAndPassword(em,pw).catch(err=>{
-    if(err.code==='auth/user-not-found'||err.code==='auth/invalid-credential'){
+    if(err.code==='auth/user-not-found'){
       auth.createUserWithEmailAndPassword(em,pw)
         .then(()=>toast('Welcome - account created','good'))
-        .catch(e2=>{msg.style.color='var(--bad)';msg.textContent=e2.message;});
+        .catch(e2=>{ if(e2.code==='auth/email-already-in-use'){msg.style.color='var(--bad)';msg.textContent='Wrong password for this account. Tap \u201cForgot password?\u201d below to reset it.';}else{msg.style.color='var(--bad)';msg.textContent=e2.message;} });
+    }else if(err.code==='auth/invalid-credential'||err.code==='auth/wrong-password'){
+      msg.style.color='var(--bad)';msg.textContent='Wrong email or password. Tap \u201cForgot password?\u201d below to reset it.';
     }else{msg.style.color='var(--bad)';msg.textContent=err.message;}
   });
+}
+function doReset(){
+  const em=document.getElementById('gEmail').value.trim().toLowerCase();
+  const msg=document.getElementById('gateMsg');
+  if(!hasFB){msg.style.color='var(--warn)';msg.textContent='No Firebase config yet.';return;}
+  if(!em){msg.style.color='var(--bad)';msg.textContent='Type your email above first, then tap Forgot password.';return;}
+  msg.style.color='var(--muted)';msg.textContent='Sending reset email…';
+  auth.sendPasswordResetEmail(em)
+    .then(()=>{msg.style.color='var(--good)';msg.textContent='Reset link sent to '+em+'. Check inbox + spam, set a new password, then sign in.';})
+    .catch(e=>{ if(e.code==='auth/user-not-found'){msg.style.color='var(--bad)';msg.textContent='No account found for that email — check the spelling.';}else{msg.style.color='var(--bad)';msg.textContent=e.message;} });
 }
 const DEMO_SEED='multi-2';
 function enterDemo(){
