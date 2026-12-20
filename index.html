@@ -739,9 +739,11 @@ function bootApp(){
   document.getElementById('bnav').classList.remove('hid');
   booted=true;
   updateSync();
+  if(location.hash==='#business'){ try{ setActiveClient('business'); return; }catch(e){} }
   if(activeClient){ setActiveClient(activeClient); }
   else { applyTheme('#e0a400'); fillSettings(); renderAll(); }
 }
+window.addEventListener('hashchange',function(){ if(location.hash==='#business'&&booted){ try{ setActiveClient('business'); }catch(e){} } });
 let curTab='ideas';
 function go(t){
   curTab=t;
