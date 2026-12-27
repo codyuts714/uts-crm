@@ -301,7 +301,11 @@ a:hover{text-decoration:underline}
 .goalrow b{color:var(--ink)}
 .goalpay{display:flex;gap:8px;margin-top:10px}
 .goalpay input{flex:1;min-width:0;border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font:inherit}
-.sb-leads{margin-top:2px}
+.sb-leads{margin-top:0;grid-column:2 / 4;grid-row:2}
+.sb-grid>.sb-rail{grid-column:1;grid-row:1 / 3}
+.sb-cal{grid-column:2;grid-row:1}
+.sb-grid>.fl-q{grid-column:3;grid-row:1}
+@media(max-width:900px){.sb-leads,.sb-grid>.sb-rail,.sb-cal,.sb-grid>.fl-q{grid-column:1 !important;grid-row:auto !important}}
 .leadadd{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .leadadd input,.leadadd select{border:1px solid var(--line2);border-radius:10px;padding:8px 10px;font:inherit}
 .leadadd #ldName{flex:1;min-width:140px}
@@ -693,8 +697,7 @@ function renderDashboard(){
   for(var i=0;i<WK*7;i++){var k=flAdd(start,i),es=ev[k]||[],wd=flDt(k).getDay(),wknd=wd===0||wd===6;cal+='<div class="fl-cell'+(wknd?' off':'')+(flShootDay(k)?' sd':'')+(k===todayStr?' td':'')+'" ondragover="flAllow(event)" ondragenter="this.classList.add(\'dz\')" ondragleave="this.classList.remove(\'dz\')" ondrop="flDrop(event,\''+k+'\')"><span class="dn">'+(flDt(k).getDate()===1||i===0?flMday(k).replace(/^\w+, /,''):flDt(k).getDate())+'</span>'+es.map(function(x){return'<span class="fl-ev'+(x.done?' done':'')+'" draggable="true" title="Drag to move" ondragstart="flDrag(event,\''+x.pid+'\',\''+x.cid+'\',\''+x.typ+'\')" style="background:'+x.c+'">'+(x.done?'\u2713 ':'')+esc(x.t)+'</span>';}).join('')+'</div>';}
   cal+='</div></div>';
   var q='<aside class="fl-q"><h2 style="margin:0 0 8px;font-size:15px"><span class="emo">\ud83d\udd17</span> The queue</h2>'+(ordered.length?ordered.map(function(s){var d=nd(s),dl=flDleft(d.d),col=cmap[s.pid];return '<div class="fl-qc" style="--c:'+col+'"><div class="fl-top"><span class="cl">'+esc(s.client)+'</span><span class="amt">'+money(s.price)+'</span></div><div><span class="fl-badge" style="background:'+col+'">'+flStageName(s.bstage)+'</span></div><div class="fl-due"><b>'+d.label+'</b> '+flMday(d.d)+(dl<0?' \u00b7 <span style="color:var(--bad);font-weight:700">'+Math.abs(dl)+'d late</span>':dl===0?' \u00b7 today':' \u00b7 in '+dl+'d')+'</div><div class="dbar" style="margin-top:6px"><span style="width:'+s.pct+'%"></span></div><div class="sub" style="font-size:11px;margin-top:2px">'+s.pct+'% done'+(s.hasOv?' \u00b7 <a href="#" onclick="flResetDates(event,\''+s.cid+'\',\''+s.pid+'\')" style="color:var(--muted);text-decoration:underline">\u21ba auto dates</a>':'')+'</div></div>';}).join(''):'<p class="sub">Nothing in the queue \u2014 all caught up.</p>')+'</aside>';
-  h+='<div class="sb-grid">'+chk+'<div>'+cal+'</div>'+q+'</div>';
-  h+=leadsCard;
+  h+='<div class="sb-grid">'+chk+'<div class="sb-cal">'+cal+'</div>'+q+leadsCard+'</div>';
   var clientOpts=(MULTI.roster||[]).map(function(c){return'<option value="'+c.id+'">'+esc(c.name||'Client')+'</option>';}).join('');
   h+='<div class="card" style="margin-top:14px"><h2 style="font-size:15px;margin:0 0 8px"><span class="emo">\u2795</span> Add a shoot</h2>'+(clientOpts?'<div class="row"><select id="flClient">'+clientOpts+'</select><input id="flTitle" placeholder="Title (optional)"><input id="flDate" type="date" value="'+flNextShoot(flAdd(todayStr,1))+'"><input id="flTime" placeholder="10:00 AM"><input id="flPrice" type="number" inputmode="decimal" placeholder="Price"><button class="btn primary" onclick="flAddShoot()">Add</button></div>':'<p class="sub">Add a client first.</p>')+'</div>';
   h+='<div class="card" style="margin-top:14px"><h2 style="font-size:15px"><span class="emo">\ud83d\udc65</span> Clients</h2><div class="tiles" style="margin-top:10px">'+(MULTI.roster||[]).map(function(c){var d=MULTI.data[c.id]||{};var ap=(d.projects||[]).filter(function(p){var v=p.videos||[];return !(v.length>0&&v.every(function(x){return x.stage>=3;}));}).length;return '<div class="tile" style="cursor:pointer" onclick="setActiveClient(\''+c.id+'\')"><div class="k"><span class="cdot" style="background:'+c.color+'"></span> '+esc(c.name)+'</div><div class="v" style="font-size:18px">'+ap+' active</div></div>';}).join('')+'</div></div>';
