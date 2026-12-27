@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Under The Sun Studios</title>
+<style>
+:root{--gold:#FFD82C;--ink:#0E0D0B;--pap:#fffdf5;--card:#fff;--line:#eadf9f;--mut:#6b6450;--bad:#b3261e;--ok:#1f7a3a}
+*{box-sizing:border-box;margin:0}body{background:var(--pap);color:var(--ink);font:16px/1.55 Montserrat,-apple-system,Segoe UI,sans-serif;padding:16px}
+.wrap{max-width:720px;margin:0 auto}
+.top{display:flex;align-items:center;gap:12px;padding:10px 0 18px}.top img{width:40px;height:40px}.top b{font-size:15px;letter-spacing:1px}.top span{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin-bottom:14px;box-shadow:0 10px 30px -20px #b8860b55}
+h1{font-size:24px;margin-bottom:4px}h2{font-size:17px;margin-bottom:10px}.sub{color:var(--mut);font-size:14px}
+.cls{margin:12px 0;font-size:14px}.cls h4{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#8a6d00;margin-bottom:3px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:15px}td{padding:8px 0;border-bottom:1px solid var(--line)}td.r{text-align:right;white-space:nowrap}
+.tot{font-size:20px;font-weight:800;text-align:right;margin-top:8px}.tot small{display:block;font-size:13px;color:var(--mut);font-weight:500}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--pap);font:inherit}
+button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:13px 20px;cursor:pointer;background:var(--gold);color:#111;width:100%;margin-top:14px}
+button.g{background:#fff;border:1px solid var(--line)}button:disabled{opacity:.5;cursor:default}
+.pay{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pay a,.pay span{background:var(--pap);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;text-decoration:none;color:var(--ink)}
+.done{background:#eafbf0;border-color:#b7e6c6;color:var(--ok);font-weight:700;padding:12px 14px;border-radius:12px;margin-top:10px;font-size:14px}
+.msg{font-size:13px;margin-top:8px;min-height:18px}.sig{font-family:'Brush Script MT','Segoe Script',cursive;font-size:30px}
+.mut{color:var(--mut);font-size:13px}
+</style></head><body><div class="wrap" id="root"><div class="card"><p class="sub" id="boot">Loading your page…</p></div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="shared.js"></script>
+<script>
+const CFG={apiKey:"AIzaSyC1s7gWL154xfYB3RxWsr_qPErpTe_FAmI",authDomain:"uts-client-crm.firebaseapp.com",projectId:"uts-client-crm",storageBucket:"uts-client-crm.firebasestorage.app",messagingSenderId:"316323975627",appId:"1:316323975627:web:f99f4cc162b8a7faa8e64e"};
+const SUN="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='22' fill='%23FFD82C'/%3E%3Cg fill='%23FFD82C'%3E%3C/g%3E%3C/svg%3E";
+const tok=location.hash.slice(1).replace(/^demo$/,''), DEMO=location.hash==='#demo';
+const esc=s=>(s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let db=null,doc=null,ref=null;
+function up(d){ if(DEMO){window.parent.postMessage({uts:1,t:'update',data:d},'*');Object.assign(doc,d);render();return;}
+  ref.update(d).then(()=>{Object.assign(doc,d);render();}).catch(e=>{document.getElementById('msg2')&&(document.getElementById('msg2').textContent='Could not save, check your connection.');}); }
+function money(n){return usd(n);}
+function render(){
+  const d=doc,r=document.getElementById('root');if(!d){r.innerHTML='<div class="card"><h2>Link not found</h2><p class="sub">Ask Under The Sun Studios for a fresh link.</p></div>';return;}
+  const pay=(()=>{try{return JSON.parse(d.pay||'{}')}catch(e){return{}}})(),items=(()=>{try{return JSON.parse(d.items||'[]')}catch(e){return[]}})(),clauses=(()=>{try{return JSON.parse(d.clauses||'[]')}catch(e){return[]}})();
+  const signed=d.sigAt>0, paid=d.paidAt>0, due=d.up;
+  let h=`<div class="top"><img src="${SUN}" alt=""><div><b>UNDER THE SUN</b><span>Studios</span></div></div>`;
+  h+=`<div class="card"><h1>${esc(d.title||'Your shoot')}</h1><p class="sub">Prepared for ${esc(d.client||'you')}${d.shoot?' · shoot '+longDay(d.shoot):''}. Sign, review your invoice, and send payment, all here.</p></div>`;
+  // invoice
+  h+=`<div class="card"><h2>Invoice ${esc(d.inv||'')}</h2><table><tr><td>${esc(d.project||'Production')}</td><td class="r">${money(d.total)}</td></tr>`
+    +(d.up>=d.total?`<tr><td><b>Due now, in full</b></td><td class="r"><b>${money(d.up)}</b></td></tr>`:`<tr><td>Deposit to lock the date</td><td class="r">${money(d.up)}</td></tr><tr><td>On delivery</td><td class="r">${money(d.final)}</td></tr>`)+`</table>`
+    +(items.length?`<p class="mut">Includes: ${items.map(esc).join(', ')}</p>`:'')+`<div class="tot">${money(d.total)}<small>total</small></div></div>`;
+  // contract
+  h+=`<div class="card"><h2>Agreement</h2>${clauses.map(c=>`<div class="cls"><h4>${esc(c[0])}</h4><div>${c[1]}</div></div>`).join('')}`;
+  if(signed)h+=`<div class="done">Signed by ${esc(d.sigName)} on ${longDay(isoOf(new Date(d.sigAt)))}</div></div>`;
+  else h+=`<label for="sg">Type your full name to sign</label><input id="sg" autocomplete="name" placeholder="Your full name"><button id="signBtn">Sign the agreement</button><div class="msg" id="msg"></div></div>`;
+  // payment
+  h+=`<div class="card"><h2>Send ${d.up>=d.total?'payment':'your deposit'}: ${money(due)}</h2>`;
+  if(paid)h+=`<div class="done">Thank you. We have your note that ${money(due)} was sent${d.paidVia?' by '+esc(d.paidVia):''}. We'll confirm once it lands.</div>`;
+  else if(!signed)h+=`<p class="sub">Sign the agreement first, then the payment options show here.</p>`;
+  else{h+=`<p class="sub">Pay with whichever is easiest, then tap the button so we know it's coming.</p><div class="pay">`
+    +(pay.zelle?`<span>Zelle: ${esc(pay.zelle)}</span>`:'')+(pay.venmo?`<a href="https://venmo.com/u/${esc(pay.venmo)}" target="_blank" rel="noopener">Venmo @${esc(pay.venmo)}</a>`:'')
+    +(pay.link?`<a href="${esc(pay.link)}" target="_blank" rel="noopener">Pay online</a>`:'')+(pay.other?`<span>${esc(pay.other)}</span>`:'')+`</div>`
+    +`<button id="paidBtn">I sent the ${d.up>=d.total?'payment':'deposit'}</button><div class="msg" id="msg2"></div>`;}
+  h+=`</div><p class="mut" style="text-align:center;padding:10px">Under The Sun Studios · 562-444-2877</p>`;
+  r.innerHTML=h;
+  const sb=document.getElementById('signBtn');if(sb)sb.onclick=()=>{const n=(document.getElementById('sg').value||'').trim();const m=document.getElementById('msg');if(n.length<2){m.textContent='Type your full name.';return;}sb.disabled=true;up({sigName:n,sigAt:Date.now()});};
+  const pb=document.getElementById('paidBtn');if(pb)pb.onclick=()=>{pb.disabled=true;const via=pay.zelle?'Zelle':pay.venmo?'Venmo':pay.link?'online':'';up({paidAt:Date.now(),paidVia:via});};
+}
+if(DEMO){ window.addEventListener('message',e=>{const m=e.data;if(e.source!==window.parent||!m||!m.uts)return;if(m.t==='doc'){doc=m.doc;render();}});window.parent.postMessage({uts:1,t:'ready'},'*'); }
+else{ try{firebase.initializeApp(CFG);db=firebase.firestore();ref=db.collection('sign').doc(tok);
+  ref.onSnapshot(s=>{doc=s.exists?s.data():null;render();},e=>{document.getElementById('boot').textContent='Could not load. Check the link or your connection.';}); }
+  catch(e){document.getElementById('boot').textContent='Could not load this page.';} }
+</script></body></html>

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#e0a400">
-<title>UTS CRM</title>
+<title>UTS STUDIO BRAIN</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -255,6 +255,16 @@ a:hover{text-decoration:underline}
 .flow-map::-webkit-scrollbar{display:none}
 .flow-map .s{white-space:nowrap;padding:5px 10px;background:#fffbe8;border:1px solid var(--line);border-radius:9px}
 .flow-map .a{color:var(--pink);font-size:14px}
+
+.steps369{display:flex;flex-direction:column}
+.s369{display:flex;align-items:center;gap:12px;padding:9px 4px;border-top:1px solid var(--line);font-size:14px}
+.s369 input{width:22px;height:22px;flex:none;accent-color:#e0a400}
+.s369 .sp,.dn-row .sp{flex:1;min-width:0}.s369 small,.dn-row small{display:block;color:var(--muted);font-size:13px;font-weight:500}
+.s369.gate{background:rgba(255,216,44,.22);border-radius:10px;padding-left:8px;padding-right:8px}
+.s369.done b{color:var(--muted);text-decoration:line-through}.s369.lock{opacity:.55}
+.late{color:var(--bad);font-weight:800}
+.dn-row{display:flex;width:100%;text-align:left;align-items:center;gap:12px;padding:11px 4px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+a.btn{text-decoration:none}
 </style>
 </head>
 <body>
@@ -263,7 +273,7 @@ a:hover{text-decoration:underline}
 <div id="gate">
   <div class="gate-card">
     <img class="sun" id="gateSun" alt="UTS">
-    <h1>UTS CRM</h1>
+    <h1>UTS STUDIO BRAIN</h1>
     <p id="gateSub">Alicia Waldner · Under The Sun Studios</p>
     <div id="gateForm">
       <div class="field"><input type="email" id="gEmail" placeholder="Email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email"></div>
@@ -271,6 +281,7 @@ a:hover{text-decoration:underline}
       <button class="btn primary wide" onclick="doLogin()">Sign In</button>
       <div class="gate-msg" id="gateMsg"></div>
       <button class="btn ghost sm" style="margin-top:6px" onclick="doReset()">Forgot password?</button>
+      <button class="btn ghost sm" style="margin-top:6px" onclick="firstLogin()">First time here? Create your login</button>
       <button class="btn ghost sm" style="margin-top:8px" onclick="enterDemo()">Try demo mode →</button>
     </div>
   </div>
@@ -280,7 +291,7 @@ a:hover{text-decoration:underline}
 <div class="topbar hid" id="topbar">
   <div class="brand">
     <img class="sun" id="barSun" alt="UTS">
-    <div class="t"><b id="barName">UTS CRM</b><span>Under The Sun Studios</span></div>
+    <div class="t"><b id="barName">UTS STUDIO BRAIN</b><span>Under The Sun Studios</span></div>
   </div>
   <div class="sp"></div>
   <div class="client-chip" id="clientChip" onclick="go('settings')"><span class="dot"></span><span id="clientChipName">Client</span></div>
@@ -304,6 +315,16 @@ a:hover{text-decoration:underline}
 
   <!-- BUSINESS (studio-level) -->
   <div class="panel" id="p-business"><div id="bizBody"></div></div>
+
+  <!-- ALIGNMENT (studio-level) -->
+  <div class="panel" id="p-align"><div id="alignBody"></div></div>
+
+  <!-- DEALS (studio-level): pitch, package, contract, signature, invoice, payment, job -->
+  <div class="panel" id="p-deals">
+    <div class="chips" id="dealBar" style="margin-bottom:12px"></div>
+    <div class="card" style="padding:6px;overflow:hidden"><iframe id="dealFrame" title="Deals" allow="clipboard-write; microphone" style="width:100%;height:calc(100vh - 210px);min-height:600px;border:0;border-radius:14px;display:block;background:#0E0D0B"></iframe></div>
+    <div id="dealSide" style="display:none"></div>
+  </div>
 
   <!-- IDEAS -->
   <div class="panel active" id="p-ideas">
@@ -415,6 +436,7 @@ a:hover{text-decoration:underline}
         <div class="row" style="margin-top:14px">
           <button class="btn" onclick="exportData()">⬇ Export backup (JSON)</button>
           <button class="btn danger" onclick="signOut()">Sign out</button>
+          <button class="btn danger" onclick="deleteClient()">Delete client</button>
         </div>
       </div>
     </div>
@@ -446,6 +468,11 @@ a:hover{text-decoration:underline}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
+<script src="shared.js"></script>
+<script src="engine.js"></script>
+<script src="lib/astronomy.min.js"></script>
+<script src="alignment.js"></script>
+<script src="alignui.js"></script>
 <script>
 /* =========================================================
    CONFIG - paste your Firebase web config here to go live.
@@ -503,11 +530,25 @@ function renderClientBar(){const bar=document.getElementById('clientBar');if(!ba
   bar.classList.remove('hid');bar.style.display='flex';
   let h=`<button class="ctab ${activeClient==='dashboard'?'active':''}" onclick="setActiveClient('dashboard')">🧠 Studio Brain</button>`;
   h+=`<button class="ctab ${activeClient==='business'?'active':''}" onclick="setActiveClient('business')">💼 Business</button>`;
+  h+=`<button class="ctab ${activeClient==='deals'?'active':''}" onclick="setActiveClient('deals')">🤝 Deals</button>`;
+  h+=`<button class="ctab ${activeClient==='align'?'active':''}" onclick="setActiveClient('align')">🌞 Alignment</button>`;
   MULTI.roster.forEach(c=>{h+=`<button class="ctab ${activeClient===c.id?'active':''}" onclick="setActiveClient('${c.id}')"><span class="cdot" style="background:${c.color}"></span>${esc(c.name)}</button>`;});
   h+=`<button class="ctab add" onclick="openAddClient()">+ Add</button>`;
   bar.innerHTML=h;}
 function setActiveClient(id){
   const tabs=document.getElementById('tabs'),bnav=document.getElementById('bnav'),dash=document.getElementById('p-dashboard');
+  if(id==='align'){activeClient='align';applyTheme('#e0a400');
+    document.getElementById('barName').textContent='Universal Alignment';
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('p-align').classList.add('active');
+    if(tabs)tabs.style.display='none';if(bnav)bnav.style.display='none';
+    renderClientBar();try{renderAlign();}catch(e){var el=document.getElementById('alignBody');if(el)el.innerHTML='<div class=card><p class=sub>Alignment could not load: '+e.message+'</p></div>';}window.scrollTo({top:0});return;}
+  if(id==='deals'){activeClient='deals';applyTheme('#e0a400');
+    document.getElementById('barName').textContent='Deals';
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('p-deals').classList.add('active');
+    if(tabs)tabs.style.display='none';if(bnav)bnav.style.display='none';
+    renderClientBar();showDeals();window.scrollTo({top:0});return;}
   if(id==='business'){activeClient='business';applyTheme('#e0a400');
     document.getElementById('barName').textContent='Business';
     document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
@@ -527,7 +568,7 @@ function setActiveClient(id){
   renderClientBar();fillSettings();go(curTab&&curTab!=='dashboard'?curTab:'ideas');renderAll();}
 function openAddClient(){
   modal('+ Add Client',`
-    <div class="field"><label>Client name</label><input id="f-cname" placeholder="e.g. Harrison Hyde"></div>
+    <div class="field"><label>Client name</label><input id="f-cname" placeholder="Client name"></div>
     <div class="field"><label>Client login email</label><input id="f-cemail" type="email" placeholder="client@email.com"></div>
     <div class="field"><label>Color theme</label><input id="f-ccolor" type="color" value="#6366f1" style="width:100%;height:48px;border-radius:12px;border:1px solid var(--line2);padding:4px;background:#fff"></div>
     <p class="sub">They'll log in with this email and see only their own board, in this color.</p>
@@ -555,6 +596,7 @@ function renderDashboard(){
     });});
   const row=(x)=>`<div class="item" style="padding:12px 14px;cursor:pointer" onclick="setActiveClient('${x.c.id}')"><div class="ih"><div class="sp"><div class="title" style="font-size:14px">${esc(x.p.title)}</div><div class="meta"><span class="cdot" style="background:${x.c.color}"></span><span>${esc(x.c.name)}</span><span>📅 ${fmtDate(x.p.date)}</span>${x.p.price?`<span class="price">${money(x.p.price)}</span>`:''}</div></div></div></div>`;
   el.innerHTML=`
+    ${doNextHtml()}
     <div class="tiles">
       <div class="tile"><div class="k">Delivered this month</div><div class="v pink">${deliveredMo}</div></div>
       <div class="tile"><div class="k">Due today</div><div class="v">${dueToday.length}</div></div>
@@ -611,7 +653,7 @@ function lsKey(k){return 'utscrm_'+(uid||'demo')+'_'+k;}
 function save(key){
   if(DEMO){ try{localStorage.setItem('utscrm_demo_multi',JSON.stringify(MULTI));}catch(e){} return; }
   if(applyingSnap)return;
-  const id=activeClient; if(!id||id==='dashboard')return;
+  const id=activeClient; if(!id||!MULTI.data[id])return;
   const payload=JSON.stringify(state[key]);
   const now=Date.now(); (tsByClient[id]=tsByClient[id]||{})[key]=now;
   if(LIVE){ db.collection('crm').doc(id).set({[key]:payload,['_ts_'+key]:now},{merge:true}).catch(e=>console.warn('sync write',e)); }
@@ -672,6 +714,12 @@ function doLogin(){
     }else{msg.style.color='var(--bad)';msg.textContent=err.message;}
   });
 }
+function firstLogin(){
+  const em=document.getElementById('gEmail').value.trim().toLowerCase(),pw=document.getElementById('gPass').value.trim(),msg=document.getElementById('gateMsg');
+  msg.style.color='var(--bad)';if(!hasFB){msg.textContent='No Firebase config yet.';return;}
+  if(!em||pw.length<6){msg.textContent='Type the email your studio has for you and a password of 6 or more characters.';return;}
+  auth.createUserWithEmailAndPassword(em,pw).catch(e=>{msg.textContent=e.code==='auth/email-already-in-use'?'You already have a login. Sign in, or tap Forgot password.':e.message;});
+}
 function doReset(){
   const em=document.getElementById('gEmail').value.trim().toLowerCase();
   const msg=document.getElementById('gateMsg');
@@ -699,7 +747,7 @@ function signOut(){
 async function liveOwnerBoot(email){
   role='owner';MULTI={roster:[],data:{}};tsByClient={};
   let snap=null;try{snap=await db.collection('crm').get();}catch(e){console.warn('owner load',e);}
-  (snap?snap.docs:[]).forEach(doc=>{ if(doc.id==='_index')return; const d=doc.data()||{}; const data=blankClient(); KEYS.forEach(k=>{try{if(d[k]!==undefined)data[k]=JSON.parse(d[k]);}catch(e){}}); MULTI.data[doc.id]=data; tsByClient[doc.id]={};KEYS.forEach(k=>tsByClient[doc.id][k]=d['_ts_'+k]||0); MULTI.roster.push({id:doc.id,name:d.clientName||data.settings.clientName||'Client',color:d.color||data.settings.color||'#e0a400',email:d.clientEmail||data.settings.clientEmail||''}); });
+  (snap?snap.docs:[]).forEach(doc=>{ if(doc.id[0]==='_')return; const d=doc.data()||{}; const data=blankClient(); KEYS.forEach(k=>{try{if(d[k]!==undefined)data[k]=JSON.parse(d[k]);}catch(e){}}); MULTI.data[doc.id]=data; tsByClient[doc.id]={};KEYS.forEach(k=>tsByClient[doc.id][k]=d['_ts_'+k]||0); MULTI.roster.push({id:doc.id,name:d.clientName||data.settings.clientName||'Client',color:d.color||data.settings.color||'#e0a400',email:d.clientEmail||data.settings.clientEmail||''}); });
   let ws=MULTI.roster.find(r=>r.id===WORKSPACE);
   if(ws){ if(!ws.email)ws.email='aw@aliciawaldner.com'; if(!ws.name||ws.name==='Client')ws.name='Alicia Waldner'; if(!ws.color)ws.color='#e0a400'; }
   if(MULTI.roster.length===0){ MULTI.data[WORKSPACE]=blankClient();MULTI.data[WORKSPACE].settings.clientName='Alicia Waldner';MULTI.data[WORKSPACE].settings.clientEmail='aw@aliciawaldner.com';MULTI.roster.push({id:WORKSPACE,name:'Alicia Waldner',color:'#e0a400',email:'aw@aliciawaldner.com'}); }
@@ -738,6 +786,7 @@ function bootApp(){
   document.getElementById('app').classList.remove('hid');
   document.getElementById('bnav').classList.remove('hid');
   booted=true;
+  startEngine();
   updateSync();
   if(location.hash==='#business'){ try{ setActiveClient('business'); return; }catch(e){} }
   if(activeClient){ setActiveClient(activeClient); }
@@ -926,6 +975,7 @@ function renderProjects(){
       <div class="progwrap"><div class="progbar"><i style="width:${pct}%"></i></div></div>
       ${open?`
       ${p.notes?`<div class="notes">${esc(p.notes)}</div>`:''}
+      ${html369(p)}
       <div class="sup-head">🎬 Deliverables${vids.length?` <span class="sup-count">${delivered}/${vids.length} delivered</span>`:''}</div>
       <div class="vid-list">${vids.map(v=>`<div class="vid-wrap"><div class="vid-row"><span class="vid-kind">${v.kind==='photos'?'📸':'🎬'}</span><span class="vid-name">${esc(v.name)}</span><select class="vid-stage s${v.stage}" onchange="setDelivStage('${v.id}',this.value)">${VSTAGES.map((s,x)=>`<option value="${x}" ${v.stage===x?'selected':''}>${esc(s)}</option>`).join('')}</select><span class="sup-x" onclick="rmVideo('${p.id}','${v.id}')">×</span></div><div class="linkrow" style="margin:4px 0 4px"><input id="pf-${v.id}" value="${esc(v.frame||'')}" placeholder="🔗 Review / file link (shows everywhere)…"><button class="btn sm" onclick="saveDelivFrame('${v.id}','pf')">Save</button></div></div>`).join('')}</div>
       <div class="linkrow"><input id="vid-${p.id}" placeholder="Name a video or photo set…" onkeydown="if(event.key==='Enter')addVideo('${p.id}')"><button class="btn sm" onclick="addVideo('${p.id}')">+ 🎬 Video</button><button class="btn sm" onclick="addPhotos('${p.id}')">+ 📸 Photos</button></div>
@@ -955,7 +1005,7 @@ function addPhotos(pid){const p=state.projects.find(p=>p.id===pid);const v=val('
 function setVideoStage(pid,vid,stage){const p=state.projects.find(p=>p.id===pid);const v=(p.videos||[]).find(x=>x.id===vid);if(!v)return;v.stage=+stage;save('projects');renderProjects();}
 function rmVideo(pid,vid){const p=state.projects.find(p=>p.id===pid);p.videos=(p.videos||[]).filter(x=>x.id!==vid);save('projects');renderProjects();}
 function toggleGrab(pid){projGrabOpen.has(pid)?projGrabOpen.delete(pid):projGrabOpen.add(pid);renderProjects();}
-function setDelivStage(vid,stage){const r=findDeliv(vid);if(!r)return;r.v.stage=+stage;if(r.v.stage!==2)r.v.sentAt=null;if(r.v.stage>=3&&!r.v.deliveredAt)r.v.deliveredAt=Date.now();save('projects');renderAll();}
+function setDelivStage(vid,stage){const r=findDeliv(vid);if(!r)return;if(+stage>=3&&deliverBlocked(vid)){toast('Final payment first. Tap Money in on the job','bad');renderAll();return;}r.v.stage=+stage;if(r.v.stage!==2)r.v.sentAt=null;if(r.v.stage>=3&&!r.v.deliveredAt)r.v.deliveredAt=Date.now();save('projects');renderAll();}
 function saveDelivFrame(vid,pre){const r=findDeliv(vid);if(!r)return;const e=document.getElementById(pre+'-'+vid);r.v.frame=e?e.value.trim():r.v.frame;reviewEditing.delete(vid);save('projects');toast('Link saved');renderAll();}
 function openProject(id){
   const p=id?state.projects.find(x=>x.id===id):null;
@@ -1027,7 +1077,7 @@ function sendReview(vid){
   }
 }
 function reviewRevisions(vid){const r=findDeliv(vid);if(!r)return;r.v.stage=1;r.v.sentAt=null;save('projects');renderAll();toast('Sent back to editing');}
-function reviewApprove(vid){const r=findDeliv(vid);if(!r)return;r.v.stage=3;if(!r.v.deliveredAt)r.v.deliveredAt=Date.now();save('projects');go('deliver');renderAll();toast('Delivered','good');}
+function reviewApprove(vid){const r=findDeliv(vid);if(!r)return;if(deliverBlocked(vid)){toast('Final payment first. Tap Money in on the job','bad');return;}r.v.stage=3;if(!r.v.deliveredAt)r.v.deliveredAt=Date.now();save('projects');go('deliver');renderAll();toast('Delivered','good');}
 
 /* ----- DELIVERABLES ----- */
 function renderDeliver(){
@@ -1075,6 +1125,7 @@ function renderMiniCal(){
     state.projects.filter(p=>p.date===iso).forEach(p=>evs+=`<div class="ev shoot" title="${esc(p.title)}">🎬 ${esc(p.title)}</div>`);
     if(hol[iso])evs+=`<div class="ev holiday">★ ${esc(hol[iso])}</div>`;
     state.calEntries.filter(c=>c.date===iso).forEach(c=>evs+=`<div class="ev ${c.type==='post'?'post':'note'}">${c.type==='post'?'📲':'📝'} ${esc(c.title)}</div>`);
+    evs+=chips369(iso,state.projects);
     html+=`<div class="mc ${iso===todayStr?'today':''}" onclick="openCalEntry('${iso}')"><div class="mcd">${d.toLocaleDateString('en-US',{weekday:'short'})}</div><div class="mcn">${d.getDate()}</div>${evs}</div>`;
   }
   el.innerHTML=html;
@@ -1097,6 +1148,7 @@ function renderCal(){
     state.projects.filter(p=>p.date===iso).forEach(p=>evs+=`<div class="ev shoot" title="${esc(p.title)}">🎬 ${esc(p.title)}</div>`);
     if(hol[iso])evs+=`<div class="ev holiday">★ ${hol[iso]}</div>`;
     state.calEntries.filter(c=>c.date===iso).forEach(c=>evs+=`<div class="ev ${c.type==='post'?'post':'note'}" title="${esc(c.title)}">${c.type==='post'?'📲':'📝'} ${esc(c.title)}</div>`);
+    evs+=chips369(iso,state.projects);
     html+=`<div class="day ${iso===todayStr?'today':''}" onclick="openCalEntry('${iso}')"><div class="dn">${d}</div>${evs}</div>`;
   }
   grid.innerHTML=html;
@@ -1243,6 +1295,24 @@ const BIZ_CATS=[
   {k:'bottle',  l:'🧱 Bottlenecks',    seed:['Fix bottlenecks','Improve template','Clean up workflow','Improve system','Organize assets']},
   {k:'admin',   l:'🗂️ Admin',          seed:['Files','Email','Google Drive','Project board']}
 ];
+function deleteClient(){
+  if(role!=='owner'){toast('Only the studio owner can delete clients','bad');return;}
+  var id=activeClient;
+  if(!id||id==='dashboard'||id==='business'||id==='deals'){toast('Open a client first','bad');return;}
+  var m=clientMeta(id);var nm=m?m.name:'this client';
+  if(!confirm('Delete '+nm+' and all their ideas, shoots, reviews and deliverables? This cannot be undone.'))return;
+  if(LIVE&&db){try{db.collection('crm').doc(id).delete().catch(function(e){console.warn('del',e);});}catch(e){}}
+  MULTI.roster=MULTI.roster.filter(function(c){return c.id!==id;});
+  delete MULTI.data[id];
+  if(DEMO){save('roster');}
+  var next=MULTI.roster[0];
+  setActiveClient(next?next.id:'dashboard');
+  renderClientBar();
+  toast(nm+' deleted','good');
+}
+var BIZ_WEEKLY={admin:1,bottle:1,product:1};
+function bizWeekKey(){var d=new Date();d.setDate(d.getDate()-d.getDay());return 'wk-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function bizBucket(k){return BIZ_WEEKLY[k]?bizWeekKey():bizToday();}
 let BIZ=null, bizSubbed=false;
 function bizDefault(){var cats={};BIZ_CATS.forEach(function(c){cats[c.k]=c.seed.map(function(t){return {id:uid4(),t:t};});});return {cats:cats,done:{},income:[],deepWork:{}};}
 // Weekly Deep Work blocks (moved from Gemma)
@@ -1296,11 +1366,11 @@ function saveBiz(){
 function bizStats(dateKey){
   var b=loadBiz();var k=dateKey||bizToday();var done=b.done[k]||{};
   var total=0,ok=0;
-  BIZ_CATS.forEach(function(c){(b.cats[c.k]||[]).forEach(function(t){total++;if(done[t.id])ok++;});});
+  BIZ_CATS.forEach(function(c){if(BIZ_WEEKLY[c.k]&&k>='2026-12-27')return;(b.cats[c.k]||[]).forEach(function(t){total++;if(done[t.id])ok++;});});
   return {done:ok,total:total,pct:total?Math.round(ok/total*100):0};
 }
 function bizToggle(catK,taskId){
-  var b=loadBiz();var k=bizToday();if(!b.done[k])b.done[k]={};
+  var b=loadBiz();var k=bizBucket(catK);if(!b.done[k])b.done[k]={};
   if(b.done[k][taskId])delete b.done[k][taskId];else b.done[k][taskId]=true;
   saveBiz();renderBiz();
 }
@@ -1317,7 +1387,7 @@ function bizAddIncome(){
   var b=loadBiz();b.income.push({id:uid4(),date:(dt&&dt.value)||bizToday(),amt:amt,label:(l&&l.value||'').trim()});
   if(a)a.value='';if(l)l.value='';saveBiz();renderBiz();
 }
-function bizDelIncome(id){var b=loadBiz();b.income=b.income.filter(function(r){return r.id!==id;});saveBiz();renderBiz();}
+function bizDelIncome(id){if(!confirm('Remove this income?'))return;var b=loadBiz();b.income=b.income.filter(function(r){return r.id!==id;});saveBiz();renderBiz();}
 function bizIncomeSum(fromKey){
   var b=loadBiz();return b.income.filter(function(r){return !fromKey||r.date>=fromKey;}).reduce(function(s,r){return s+(+r.amt||0);},0);
 }
@@ -1367,11 +1437,11 @@ function renderBiz(){
   h+='</div>';
   // category cards
   BIZ_CATS.forEach(function(c){
-    var tasks=b.cats[c.k]||[];var cok=tasks.filter(function(t){return done[t.id];}).length;
+    var tasks=b.cats[c.k]||[];var cdone=b.done[bizBucket(c.k)]||{};var cok=tasks.filter(function(t){return cdone[t.id];}).length;
     h+='<div class="card" style="margin-bottom:12px;">'
-      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:15px;">'+c.l+'</b><span style="font-size:12px;color:var(--muted);">'+cok+'/'+tasks.length+'</span></div>';
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:15px;">'+c.l+(BIZ_WEEKLY[c.k]?' <small style="color:var(--muted)">weekly</small>':'')+'</b><span style="font-size:12px;color:var(--muted);">'+cok+'/'+tasks.length+'</span></div>';
     tasks.forEach(function(t){
-      var on=!!done[t.id];
+      var on=!!cdone[t.id];
       h+='<div style="display:flex;align-items:center;gap:9px;padding:6px 0;">'
         +'<button onclick="bizToggle(\''+c.k+'\',\''+t.id+'\')" style="width:22px;height:22px;border-radius:50%;flex-shrink:0;border:2px solid '+(on?'var(--pink)':'var(--line2)')+';background:'+(on?'var(--pink)':'transparent')+';cursor:pointer;color:#2a1e00;font-weight:800;line-height:1;">'+(on?'✓':'')+'</button>'
         +'<span style="flex:1;font-size:14px;'+(on?'color:var(--faint);text-decoration:line-through;':'')+'">'+esc(t.t)+'</span>'
@@ -1390,7 +1460,7 @@ function renderBiz(){
    One-way export only; never written back. */
 window.crmBizBridge=function(){
   var b=loadBiz();var bizPct={},income={};
-  Object.keys(b.done||{}).forEach(function(k){bizPct[k]=bizStats(k).pct;});
+  Object.keys(b.done||{}).forEach(function(k){if(k[0]==='w')return;bizPct[k]=bizStats(k).pct;});
   (b.income||[]).forEach(function(r){income[r.date]=(income[r.date]||0)+(+r.amt||0);});
   return {bizPct:bizPct,income:income,today:{date:bizToday(),pct:bizStats().pct},updatedAt:Date.now()};
 };
