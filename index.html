@@ -1405,7 +1405,7 @@ const BIZ_CATS=[
   {k:'bottle',  l:'🧱 Bottlenecks',    seed:['Fix bottlenecks','Improve template','Clean up workflow','Improve system','Organize assets']},
   {k:'admin',   l:'🗂️ Admin',          seed:['Files','Email','Google Drive','Project board']}
 ];
-let BIZ=null, bizSubbed=false;
+let BIZ=null, bizSubbed=false, bizUid=null;
 function bizDefault(){var cats={};BIZ_CATS.forEach(function(c){cats[c.k]=c.seed.map(function(t){return {id:uid4(),t:t};});});return {cats:cats,done:{},income:[],deepWork:{}};}
 // Weekly Deep Work blocks (moved from Gemma)
 const DEEPWORK=[{k:'product',l:'📦 Product Improvement',h:4},{k:'bottle',l:'🧱 Bottlenecks & Systems',h:2},{k:'admin',l:'🗂️ Admin Cleanup',h:1},{k:'content',l:'🎬 Content Build',h:4}];
@@ -1428,7 +1428,9 @@ function dwHtml(){var w=dwGet();var totH=0,totT=0,doneN=0;
 }
 function bizLSKey(){return 'utscrm_'+(typeof uid!=='undefined'&&uid?uid:'demo')+'_biz';}
 function loadBiz(){
-  if(BIZ)return BIZ;
+  var _who=(typeof uid!=='undefined'&&uid)?uid:'demo';
+  if(BIZ&&bizUid===_who)return BIZ;
+  BIZ=null;bizUid=_who;
   try{var v=localStorage.getItem(bizLSKey());if(v){BIZ=JSON.parse(v);}}catch(e){}
   if(!BIZ)BIZ=bizDefault();
   // ensure every category exists (forward-compatible)
