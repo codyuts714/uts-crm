@@ -276,6 +276,17 @@ a:hover{text-decoration:underline}
 .fl-q .fl-due{font-size:12px;margin-top:3px}.fl-q .fl-due b{font-size:12.5px}
 .fl-q .fl-til{font-size:11px;color:var(--muted)}.fl-q .fl-til.over{color:var(--bad);font-weight:700}
 @media(max-width:720px){.fl-board{grid-template-columns:minmax(0,1fr)}.fl-grid{grid-auto-rows:62px}.fl-ev{font-size:9px}}
+/* ---- Studio Brain command board ---- */
+.sb-grid{display:grid;grid-template-columns:232px minmax(0,1fr) 260px;gap:16px;align-items:start;margin-top:12px}
+.sb-rail .sb-cat{margin-bottom:9px}
+.sb-rail .sb-cat>b{font-size:12px;display:block;margin-bottom:3px}
+.sb-chk{display:flex;align-items:flex-start;gap:7px;padding:3px 0;font-size:12.5px;cursor:pointer}
+.sb-chk .box{width:18px;height:18px;border-radius:6px;border:2px solid var(--line2);flex:0 0 auto;display:grid;place-items:center;font-size:12px;color:#fff;font-weight:800;line-height:1}
+.sb-chk.done .box{background:var(--pink);border-color:var(--pink)}
+.sb-chk.done span{color:var(--faint);text-decoration:line-through}
+.sb-note{border:1px solid var(--line);border-left:5px solid var(--pink);border-radius:12px;background:#fff9e6;padding:9px 14px;margin-bottom:12px;font-size:13.5px}
+.sb-note .sub{color:var(--muted)}
+@media(max-width:900px){.sb-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -315,7 +326,6 @@ a:hover{text-decoration:underline}
     <button class="tab active" data-t="ideas" onclick="go('ideas')"><span>💡 Ideas</span><span class="n" id="n-ideas">0</span></button>
     <button class="tab" data-t="projects" onclick="go('projects')"><span>🎬 Projects</span><span class="n" id="n-projects">0</span></button>
     <button class="tab" data-t="calendar" onclick="go('calendar')"><span>📅 Calendar</span></button>
-    <button class="tab" data-t="flow" onclick="go('flow')"><span>🔗 Flow</span></button>
     <button class="tab" data-t="review" onclick="go('review')"><span>👀 Review</span><span class="n" id="n-review">0</span></button>
     <button class="tab" data-t="deliver" onclick="go('deliver')"><span>📦 Deliverables</span><span class="n" id="n-deliver">0</span></button>
     <button class="tab" data-t="settings" onclick="go('settings')"><span>⚙️ Settings</span></button>
@@ -382,9 +392,6 @@ a:hover{text-decoration:underline}
       </div>
     </div>
   </div>
-
-  <!-- FLOW BOARD -->
-  <div class="panel" id="p-flow"><div id="flowBody"></div></div>
 
   <!-- REVIEW -->
   <div class="panel" id="p-review">
@@ -463,7 +470,6 @@ a:hover{text-decoration:underline}
   <button class="active" data-t="ideas" onclick="go('ideas')"><span class="bi">💡</span>Ideas</button>
   <button data-t="projects" onclick="go('projects')"><span class="bi">🎬</span>Projects</button>
   <button data-t="calendar" onclick="go('calendar')"><span class="bi">📅</span>Calendar</button>
-  <button data-t="flow" onclick="go('flow')"><span class="bi">🔗</span>Flow</button>
   <button data-t="review" onclick="go('review')"><span class="bi">👀</span>Review</button>
   <button data-t="deliver" onclick="go('deliver')"><span class="bi">📦</span>Deliver</button>
 </div>
@@ -577,32 +583,51 @@ function openAddClient(){
     if(DEMO){save('roster');}
     else if(LIVE){const payload={clientEmail:cemail,clientName:name,color};KEYS.forEach(k=>{payload[k]=JSON.stringify(MULTI.data[id][k]);payload['_ts_'+k]=Date.now();});db.collection('crm').doc(id).set(payload,{merge:true}).then(()=>subscribeDoc(id)).catch(e=>{console.warn(e);toast('Could not save client','bad');});}
     closeModal();setActiveClient(id);toast('Client added','good');}}]);}
+function dashAlignNote(){
+  try{
+    if(typeof loadAlign==='function')loadAlign();
+    if(typeof alignTodayForecast!=='function'||!window.UTS_ALIGN)return '';
+    var sc=alignTodayForecast();if(!sc||!sc.scores)return '';
+    var top=UTS_ALIGN.CATS.map(function(c){return [c,sc.scores[c]];}).sort(function(a,b){return b[1]-a[1];});
+    var l1=UTS_ALIGN.CATLABEL[top[0][0]]||'',l2=UTS_ALIGN.CATLABEL[top[1][0]]||'';
+    var wk=(typeof WEEKDEF!=='undefined')?WEEKDEF[new Date().getDay()]:'';
+    return '<div class="sb-note">\u2728 <b>Today is good for</b> '+esc(l1)+(l2?' &amp; '+esc(l2):'')+(wk?' <span class="sub">\u00b7 '+esc(wk)+'</span>':'')+'</div>';
+  }catch(e){return '';}
+}
 function renderDashboard(){
-  const el=document.getElementById('dashBody');if(!el)return;
-  const base=new Date();base.setHours(0,0,0,0);const todayStr=base.toISOString().slice(0,10);
-  const weekEnd=new Date(base);weekEnd.setDate(base.getDate()+7);const ym=new Date().toISOString().slice(0,7);
-  let pipeline=0,deliveredMo=0;const dueToday=[],dueWeek=[],active=[],byDate={};
-  MULTI.roster.forEach(c=>{const d=MULTI.data[c.id];if(!d)return;
-    (d.projects||[]).forEach(p=>{const vids=p.videos||[];const done=vids.length>0&&vids.every(v=>v.stage>=3);
-      if(!done){pipeline+=(p.price||0);active.push({c,p});}
-      if(p.date){(byDate[p.date]=byDate[p.date]||[]).push({c,p});}
-      if(p.date===todayStr)dueToday.push({c,p});
-      else if(p.date>todayStr){const pd=new Date(p.date+'T12:00');if(pd<=weekEnd)dueWeek.push({c,p});}
-      vids.forEach(v=>{if(v.stage>=3&&v.deliveredAt&&new Date(v.deliveredAt).toISOString().slice(0,7)===ym)deliveredMo++;});
-    });});
-  const row=(x)=>`<div class="item" style="padding:12px 14px;cursor:pointer" onclick="setActiveClient('${x.c.id}')"><div class="ih"><div class="sp"><div class="title" style="font-size:14px">${esc(x.p.title)}</div><div class="meta"><span class="cdot" style="background:${x.c.color}"></span><span>${esc(x.c.name)}</span><span>📅 ${fmtDate(x.p.date)}</span>${x.p.price?`<span class="price">${money(x.p.price)}</span>`:''}</div></div></div></div>`;
-  el.innerHTML=`
-    <div class="tiles">
-      <div class="tile"><div class="k">Delivered this month</div><div class="v pink">${deliveredMo}</div></div>
-      <div class="tile"><div class="k">Due today</div><div class="v">${dueToday.length}</div></div>
-      <div class="tile"><div class="k">Due this week</div><div class="v">${dueWeek.length}</div></div>
-      <div class="tile"><div class="k">In pipeline</div><div class="v pink">${money(pipeline)}</div></div>
-    </div>
-    ${(()=>{const prow=(x)=>{const v=x.p.videos||[];const pc=v.length?Math.round(v.reduce((a,b)=>a+Math.min(b.stage||0,3),0)/(v.length*3)*100):0;return `<div class="item" style="padding:12px 14px;cursor:pointer" onclick="setActiveClient('${x.c.id}')"><div class="ih"><div class="sp"><div class="title" style="font-size:14px">${esc(x.p.title)}</div><div class="meta"><span class="cdot" style="background:${x.c.color}"></span><span>${esc(x.c.name)}</span>${x.p.date?`<span>📅 ${fmtDate(x.p.date)}</span>`:''}${x.p.price?`<span class="price">${money(x.p.price)}</span>`:''}</div></div><div style="font-weight:800;color:var(--pink-deep)">${pc}%</div></div><div class="dbar"><span style="width:${pc}%"></span></div></div>`;};active.sort((a,b)=>(a.p.date||'~').localeCompare(b.p.date||'~'));return `<div class="card"><h2><span class="emo">🎬</span> Active projects - all clients</h2><div style="margin-top:12px">${active.length?active.map(prow).join(''):emptyBox('✅','No active projects right now.')}</div></div>`;})()}
-    ${(()=>{const ymd=(dt)=>dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');const cb=new Date();cb.setDate(1);cb.setMonth(cb.getMonth()+dashMonthOffset);const y=cb.getFullYear(),mo=cb.getMonth();const first=new Date(y,mo,1);const start=new Date(first);start.setDate(1-first.getDay());const monthName=cb.toLocaleString('en-US',{month:'long',year:'numeric'});let cells='';for(let i=0;i<42;i++){const dt=new Date(start);dt.setDate(start.getDate()+i);const ds=ymd(dt);const inMo=dt.getMonth()===mo;const items=byDate[ds]||[];cells+=`<div class="dcell${inMo?'':' off'}${ds===todayStr?' today':''}"><div class="dnum">${dt.getDate()}</div>${items.map(x=>`<div class="dchip" style="background:${x.c.color}" title="${esc(x.c.name)}: ${esc(x.p.title)}" onclick="event.stopPropagation();setActiveClient('${x.c.id}')">${esc(x.p.title)}</div>`).join('')}</div>`;}const wd=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="dwd">${d}</div>`).join('');return `<div class="card" style="margin-top:16px"><div style="display:flex;align-items:center;justify-content:space-between"><h2><span class="emo">📅</span> All shoots - every client</h2><div style="display:flex;gap:8px;align-items:center"><button class="btn sm" onclick="dashNav(-1)">‹</button><b style="font-size:13px;min-width:120px;text-align:center">${monthName}</b><button class="btn sm" onclick="dashNav(1)">›</button></div></div><div class="dgrid head">${wd}</div><div class="dgrid">${cells}</div></div>`;})()}
-    <div class="card" style="margin-top:16px"><h2><span class="emo">🔥</span> Due today</h2><div style="margin-top:12px">${dueToday.length?dueToday.map(row).join(''):emptyBox('✅','Nothing due today.')}</div></div>
-    <div class="card" style="margin-top:16px"><h2><span class="emo">📆</span> Due this week</h2><div style="margin-top:12px">${dueWeek.length?dueWeek.map(row).join(''):emptyBox('🗓','Nothing else this week.')}</div></div>
-    <div class="card" style="margin-top:16px"><h2><span class="emo">👥</span> Clients</h2><div class="tiles" style="margin-top:12px">${MULTI.roster.map(c=>{const d=MULTI.data[c.id]||{};const ap=(d.projects||[]).filter(p=>{const v=p.videos||[];return !(v.length>0&&v.every(x=>x.stage>=3));}).length;return `<div class="tile" style="cursor:pointer" onclick="setActiveClient('${c.id}')"><div class="k"><span class="cdot" style="background:${c.color}"></span> ${esc(c.name)}</div><div class="v" style="font-size:18px">${ap} active</div></div>`;}).join('')}</div></div>`;
+  var el=document.getElementById('dashBody');if(!el)return;
+  var todayStr=flNow(),ym=todayStr.slice(0,7);
+  var shoots=[],pipeline=0,deliveredMo=0;
+  (MULTI.roster||[]).forEach(function(c){var d=MULTI.data[c.id]||{};(d.projects||[]).forEach(function(p){if(!p)return;var v=p.videos||[];var done=v.length>0&&v.every(function(x){return x.stage>=3;});if(!done)pipeline+=(p.price||0);v.forEach(function(x){if(x.stage>=3&&x.deliveredAt&&new Date(x.deliveredAt).toISOString().slice(0,7)===ym)deliveredMo++;});if(p.date){var pc=v.length?Math.round(v.reduce(function(a,b){return a+Math.min(b.stage||0,3);},0)/(v.length*3)*100):((p.stage||0)>=5?100:(p.stage||0)>=3?50:0);shoots.push({pid:p.id,cid:c.id,client:c.name||'Client',shoot:p.date,price:+p.price||0,bstage:flBStage(p),pct:pc});}});});
+  shoots.sort(function(a,b){return a.shoot<b.shoot?-1:a.shoot>b.shoot?1:0});
+  var cmap={};shoots.forEach(function(s,i){cmap[s.pid]=FLPAL[i%FLPAL.length];});
+  var taken={};shoots.forEach(function(s){var e=flNextEdit(flAdd(s.shoot,1)),g=0;while(taken[e]&&g<80){e=flNextEdit(flAdd(e,1));g++}taken[e]=1;s.edit=e;var dv=flAdd(e,2);if(flDt(dv).getDay()===0)dv=flAdd(dv,1);s.deliver=dv;});
+  function nd(s){if(s.bstage===2)return{d:s.deliver,label:'Delivered',done:1};if(s.bstage===1)return{d:s.deliver,label:'Deliver'};if(s.shoot>=todayStr)return{d:s.shoot,label:'Shoot'};return{d:s.edit,label:'Edit'};}
+  var start=flMonday(todayStr),WK=6,CAP=8,t30=flAdd(todayStr,30);
+  var book=shoots.filter(function(s){return s.shoot>=todayStr&&s.shoot<=t30;});
+  var incBooked=book.reduce(function(a,s){return a+s.price;},0);
+  var active=shoots.filter(function(s){return s.bstage<2;});
+  var ordered=active.slice().sort(function(a,b){var x=nd(a),y=nd(b);return x.d<y.d?-1:x.d>y.d?1:0;});
+  var editing=active.filter(function(s){return s.bstage===1;})[0];
+  var up=ordered[0];
+  var na='';if(up){var u=nd(up);na=u.label==='Deliver'?'Deliver '+up.client+' by '+flMday(u.d):u.label==='Edit'?'Edit '+up.client+', deliver by '+flMday(up.deliver):'Shoot '+up.client+' on '+flMday(up.shoot);}
+  var h=dashAlignNote();
+  h+='<div class="fl-now"><b>DO THIS NEXT</b><div class="fl-big">'+(na?esc(na):'Book a shoot below')+'</div><span class="sub">'+(editing?'In the edit chair: '+esc(editing.client)+'.':'Edit chair is open.')+'</span></div>';
+  h+='<div class="tiles"><div class="tile"><div class="k">Income booked (30d)</div><div class="v pink">'+money(incBooked)+'</div></div><div class="tile"><div class="k">Shoots booked</div><div class="v">'+book.length+' / '+CAP+'</div></div><div class="tile"><div class="k">In pipeline</div><div class="v pink">'+money(pipeline)+'</div></div><div class="tile"><div class="k">Delivered this mo</div><div class="v">'+deliveredMo+'</div></div></div>';
+  var b=loadBiz(),dk=bizToday(),bdone=b.done[dk]||{},bst=bizStats(dk);
+  var chk='<div class="sb-rail"><div class="card" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><b style="font-size:13px">\u2705 Daily ops</b><span class="sub">'+bst.pct+'% \u00b7 '+bst.done+'/'+bst.total+'</span></div>';
+  BIZ_CATS.forEach(function(c){var tasks=b.cats[c.k]||[];if(!tasks.length)return;chk+='<div class="sb-cat"><b>'+c.l+'</b>'+tasks.map(function(t){var dn=!!bdone[t.id];return '<div class="sb-chk'+(dn?' done':'')+'" onclick="bizToggle(\''+c.k+'\',\''+t.id+'\')"><span class="box">'+(dn?'\u2713':'')+'</span><span>'+esc(t.t)+'</span></div>';}).join('')+'</div>';});
+  chk+='</div></div>';
+  var ev={};shoots.forEach(function(s){var col=cmap[s.pid],nm=s.client.length>7?s.client.slice(0,7):s.client;function P(k,t){var i=Math.round((flDt(k)-flDt(start))/864e5);if(i<0||i>=WK*7)return;(ev[k]=ev[k]||[]).push({c:col,t:t});}P(s.shoot,nm+' shoot');P(s.edit,nm+' edit');P(s.deliver,nm+' deliver');});
+  var cal='<div><div class="fl-hd">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(x){return'<span>'+x+'</span>';}).join('')+'</div><div class="fl-grid">';
+  for(var i=0;i<WK*7;i++){var k=flAdd(start,i),es=ev[k]||[],wd=flDt(k).getDay(),wknd=wd===0||wd===6;cal+='<div class="fl-cell'+(wknd?' off':'')+(flShootDay(k)?' sd':'')+(k===todayStr?' td':'')+'"><span class="dn">'+(flDt(k).getDate()===1||i===0?flMday(k).replace(/^\w+, /,''):flDt(k).getDate())+'</span>'+es.map(function(x){return'<span class="fl-ev" style="background:'+x.c+'">'+esc(x.t)+'</span>';}).join('')+'</div>';}
+  cal+='</div></div>';
+  var q='<aside class="fl-q"><h2 style="margin:0 0 8px;font-size:15px"><span class="emo">\ud83d\udd17</span> The queue</h2>'+(ordered.length?ordered.map(function(s){var d=nd(s),dl=flDleft(d.d),col=cmap[s.pid];return '<div class="fl-qc" style="--c:'+col+'"><div class="fl-top"><span class="cl">'+esc(s.client)+'</span><span class="amt">'+money(s.price)+'</span></div><div><span class="fl-badge" style="background:'+col+'">'+flStageName(s.bstage)+'</span></div><div class="fl-due"><b>'+d.label+'</b> '+flMday(d.d)+(dl<0?' \u00b7 <span style="color:var(--bad);font-weight:700">'+Math.abs(dl)+'d late</span>':dl===0?' \u00b7 today':' \u00b7 in '+dl+'d')+'</div><div class="dbar" style="margin-top:6px"><span style="width:'+s.pct+'%"></span></div><div class="sub" style="font-size:11px;margin-top:2px">'+s.pct+'% done</div></div>';}).join(''):'<p class="sub">Nothing in the queue \u2014 all caught up.</p>')+'</aside>';
+  h+='<div class="sb-grid">'+chk+'<div>'+cal+'</div>'+q+'</div>';
+  var clientOpts=(MULTI.roster||[]).map(function(c){return'<option value="'+c.id+'">'+esc(c.name||'Client')+'</option>';}).join('');
+  h+='<div class="card" style="margin-top:14px"><h2 style="font-size:15px;margin:0 0 8px"><span class="emo">\u2795</span> Add a shoot</h2>'+(clientOpts?'<div class="row"><select id="flClient">'+clientOpts+'</select><input id="flTitle" placeholder="Title (optional)"><input id="flDate" type="date" value="'+flNextShoot(flAdd(todayStr,1))+'"><input id="flTime" placeholder="10:00 AM"><input id="flPrice" type="number" inputmode="decimal" placeholder="Price"><button class="btn primary" onclick="flAddShoot()">Add</button></div>':'<p class="sub">Add a client first.</p>')+'</div>';
+  h+='<div class="card" style="margin-top:14px"><h2 style="font-size:15px"><span class="emo">\ud83d\udc65</span> Clients</h2><div class="tiles" style="margin-top:10px">'+(MULTI.roster||[]).map(function(c){var d=MULTI.data[c.id]||{};var ap=(d.projects||[]).filter(function(p){var v=p.videos||[];return !(v.length>0&&v.every(function(x){return x.stage>=3;}));}).length;return '<div class="tile" style="cursor:pointer" onclick="setActiveClient(\''+c.id+'\')"><div class="k"><span class="cdot" style="background:'+c.color+'"></span> '+esc(c.name)+'</div><div class="v" style="font-size:18px">'+ap+' active</div></div>';}).join('')+'</div></div>';
+  el.innerHTML=h;
 }
 function dCli(name,email,color){return {settings:{clientName:name,clientEmail:email,studioName:'Under The Sun Studios',studioEmail:'cody@utsmedia.agency',relay:'',color},ideas:[],projects:[],reviews:[],deliverables:[],calEntries:[]};}
 function seedMulti(){
@@ -790,7 +815,6 @@ function go(t){
   document.querySelectorAll('.bnav button').forEach(b=>b.classList.toggle('active',b.dataset.t===t));
   window.scrollTo({top:0,behavior:'smooth'});
   if(t==='calendar')renderCal();
-  if(t==='flow')renderFlow();
 }
 
 /* =========================================================
@@ -802,7 +826,7 @@ function normSupplies(){
 function renderAll(){
   if(!booted)return;
   normSupplies();normDeliv();
-  renderIdeas();renderProjects();renderReviews();renderDeliver();renderCal();renderMiniCal();try{renderFlow();}catch(e){}
+  renderIdeas();renderProjects();renderReviews();renderDeliver();renderCal();renderMiniCal();
   // badges
   setN('ideas',state.ideas.filter(i=>!i.converted).length);
   setN('projects',state.projects.filter(p=>!isProjDone(p)).length);
@@ -829,7 +853,7 @@ function flStageName(s){return['Scheduled','In edit','Delivered'][s];}
 function flOpen(cid){try{setActiveClient(cid);}catch(e){}go('projects');}
 function flNextShoot(k){for(var i=0;i<16;i++){if(flShootDay(k))return k;k=flAdd(k,1);}return k;}
 function flSaveClient(cid,key){if(!cid||cid==='dashboard')return;if(DEMO){try{localStorage.setItem('utscrm_demo_multi',JSON.stringify(MULTI));}catch(e){}return;}var payload=JSON.stringify(MULTI.data[cid][key]);var now=Date.now();(tsByClient[cid]=tsByClient[cid]||{})[key]=now;if(LIVE&&db){db.collection('crm').doc(cid).set({[key]:payload,['_ts_'+key]:now},{merge:true}).catch(function(e){console.warn('flsave',e);});}}
-function flAddShoot(){var cid=val('flClient'),date=val('flDate');if(!cid){toast('Pick a client','bad');return;}if(!date){toast('Pick a date','bad');return;}if(!MULTI.data[cid])MULTI.data[cid]=blankClient();var proj={id:uid4(),title:val('flTitle')||'Shoot',price:+val('flPrice')||0,date:date,time:val('flTime')||'10:00',dur:8,notes:'',stage:0,videos:[],supplies:[],links:[],createdAt:Date.now()};MULTI.data[cid].projects.unshift(proj);flSaveClient(cid,'projects');if(cid===activeClient)state=MULTI.data[cid];renderFlow();if(typeof booted!=='undefined'&&booted){try{renderAll();}catch(e){}}toast('Shoot added','good');}
+function flAddShoot(){var cid=val('flClient'),date=val('flDate');if(!cid){toast('Pick a client','bad');return;}if(!date){toast('Pick a date','bad');return;}if(!MULTI.data[cid])MULTI.data[cid]=blankClient();var proj={id:uid4(),title:val('flTitle')||'Shoot',price:+val('flPrice')||0,date:date,time:val('flTime')||'10:00',dur:8,notes:'',stage:0,videos:[],supplies:[],links:[],createdAt:Date.now()};MULTI.data[cid].projects.unshift(proj);flSaveClient(cid,'projects');if(cid===activeClient)state=MULTI.data[cid];if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}else{try{renderAll();}catch(e){}}toast('Shoot added','good');}
 function renderFlow(){
   var el=document.getElementById('flowBody');if(!el||typeof MULTI==='undefined')return;
   var shoots=[];(MULTI.roster||[]).forEach(function(c){var d=(MULTI.data&&MULTI.data[c.id])||{};(d.projects||[]).forEach(function(p){if(p&&p.date)shoots.push({pid:p.id,cid:c.id,client:c.name||'Client',shoot:p.date,price:+p.price||0,bstage:flBStage(p)});});});
@@ -1382,7 +1406,7 @@ function bizStats(dateKey){
 function bizToggle(catK,taskId){
   var b=loadBiz();var k=bizToday();if(!b.done[k])b.done[k]={};
   if(b.done[k][taskId])delete b.done[k][taskId];else b.done[k][taskId]=true;
-  saveBiz();renderBiz();
+  saveBiz();renderBiz();if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}
 }
 function bizAddTask(catK){
   var inp=document.getElementById('bizadd-'+catK);if(!inp)return;var val=(inp.value||'').trim();if(!val)return;
