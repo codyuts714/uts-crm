@@ -290,6 +290,25 @@ a:hover{text-decoration:underline}
 .sb-note{border:1px solid var(--line);border-left:5px solid var(--pink);border-radius:12px;background:#fff9e6;padding:9px 14px;margin-bottom:12px;font-size:13.5px}
 .sb-note .sub{color:var(--muted)}
 @media(max-width:900px){.sb-grid{grid-template-columns:1fr}}
+.sb-goal{margin-top:4px}
+.sb-goalhd{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.sb-goalhd>b{font-size:15px}
+.goalinp{width:92px;border:1px solid var(--line2);border-radius:8px;padding:2px 6px;font:inherit;font-weight:800;color:var(--ink);background:#fffbe8}
+.goalbar{position:relative;height:16px;border-radius:9px;background:var(--line);overflow:hidden}
+.goalbar .bk{position:absolute;left:0;top:0;height:100%;background:linear-gradient(90deg,#e0a400,#b8860b);border-radius:9px}
+.goalbar .pd{position:absolute;left:0;top:0;height:100%;background:var(--good,#15803d);opacity:.9;border-radius:9px}
+.goalrow{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-size:13px;color:var(--muted)}
+.goalrow b{color:var(--ink)}
+.goalpay{display:flex;gap:8px;margin-top:10px}
+.goalpay input{flex:1;min-width:0;border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font:inherit}
+.goalmonths{display:flex;gap:10px;margin-top:14px;align-items:flex-end}
+.gm{flex:1;text-align:center}
+.gm .gmbar{height:48px;display:flex;align-items:flex-end;background:var(--line);border-radius:7px;overflow:hidden}
+.gm .gmbar>span{display:block;width:100%;background:linear-gradient(180deg,#e0a400,#b8860b)}
+.gm .gmbar>span.hit{background:linear-gradient(180deg,#22c55e,#15803d)}
+.gm .gml{font-size:11px;color:var(--muted);margin-top:3px}
+.gm .gmv{font-size:11px;font-weight:800;color:var(--ink)}
+.gm .gmv.hit{color:var(--good,#15803d)}
 </style>
 </head>
 <body>
@@ -620,6 +639,17 @@ function renderDashboard(){
   var dst=cnt(dailyC,bdone),wst=cnt(weekC,wdone);
   function sect(title,cats,done,fn,st){var s='<div class="card" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><b style="font-size:13px">'+title+'</b><span class="sub">'+st.pct+'% \u00b7 '+st.d+'/'+st.t+'</span></div>';cats.forEach(function(c){var tasks=b.cats[c.k]||[];if(!tasks.length)return;s+='<div class="sb-cat"><b>'+c.l+'</b>'+tasks.map(function(t){var dn=!!done[t.id];return '<div class="sb-chk'+(dn?' done':'')+'" onclick="'+fn+'(\''+c.k+'\',\''+t.id+'\')"><span class="box">'+(dn?'\u2713':'')+'</span><span>'+esc(t.t)+'</span></div>';}).join('')+'</div>';});return s+'</div>';}
   var chk='<div class="sb-rail">'+sect('\u2705 Daily ops',dailyC,bdone,'bizToggle',dst)+(weekC.length?'<div style="height:10px"></div>'+sect('\ud83d\uddd3\ufe0f This week',weekC,wdone,'bizToggleW',wst):'')+'</div>';
+  var goal=+b.incomeGoal||0;
+  var ymBooked=shoots.filter(function(s){return (s.shoot||'').slice(0,7)===ym;}).reduce(function(a,s){return a+s.price;},0);
+  var ymPaid=(b.income||[]).filter(function(r){return (r.date||'').slice(0,7)===ym;}).reduce(function(a,r){return a+(+r.amt||0);},0);
+  var gpct=goal>0?Math.min(100,Math.round(ymBooked/goal*100)):0,ppct=goal>0?Math.min(100,Math.round(ymPaid/goal*100)):0,toGo=Math.max(0,goal-ymBooked);
+  var months=[];for(var mi=5;mi>=0;mi--){var dd=new Date();dd.setDate(1);dd.setMonth(dd.getMonth()-mi);var mk=dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0');var mb=shoots.filter(function(s){return (s.shoot||'').slice(0,7)===mk;}).reduce(function(a,s){return a+s.price;},0);months.push({label:dd.toLocaleDateString('en-US',{month:'short'}),booked:mb,hit:goal>0&&mb>=goal});}
+  var goalCard='<div class="card sb-goal"><div class="sb-goalhd"><b>\ud83c\udfaf Monthly income goal</b><span class="sub">Goal $<input id="sbGoal" type="number" value="'+goal+'" min="0" step="500" onchange="bizSetGoal(this.value)" class="goalinp"> \u00b7 raise it as you hit it</span></div>'
+    +'<div class="goalbar"><span class="bk" style="width:'+gpct+'%"></span><span class="pd" style="width:'+ppct+'%"></span></div>'
+    +'<div class="goalrow"><span>Booked <b>'+money(ymBooked)+'</b></span><span>Paid <b>'+money(ymPaid)+'</b></span><span><b>'+gpct+'%</b> of goal</span><span>'+(toGo>0?'<b>'+money(toGo)+'</b> to go':'<b style="color:var(--good)">Goal hit \ud83c\udf89</b>')+'</span></div>'
+    +'<div class="goalpay"><input id="sbPay" type="number" inputmode="decimal" placeholder="Log a payment ($)"><button class="btn sm" onclick="bizAddPay()">Add payment</button></div>'
+    +'<div class="goalmonths">'+months.map(function(m){var hh=goal>0?Math.max(4,Math.min(100,Math.round(m.booked/goal*100))):4;return '<div class="gm" title="'+m.label+': '+money(m.booked)+'"><div class="gmbar"><span class="'+(m.hit?'hit':'')+'" style="height:'+hh+'%"></span></div><div class="gml">'+m.label+'</div><div class="gmv '+(m.hit?'hit':'')+'">'+(m.hit?'\u2713':(m.booked>=1000?Math.round(m.booked/1000)+'k':m.booked?'<1k':'\u2013'))+'</div></div>';}).join('')+'</div></div>';
+  h+=goalCard;
   var ev={};shoots.forEach(function(s){var col=cmap[s.pid],nm=s.client.length>7?s.client.slice(0,7):s.client,dvd=s.bstage===2;function P(k,t,typ,done){var i=Math.round((flDt(k)-flDt(start))/864e5);if(i<0||i>=WK*7)return;(ev[k]=ev[k]||[]).push({c:col,t:t,typ:typ,done:done,pid:s.pid,cid:s.cid});}P(s.shoot,nm+' shoot','shoot');P(s.edit,nm+' edit','edit');P(s.deliver,(dvd?nm+' delivered':nm+' deliver'),'deliver',dvd);});
   var cal='<div><div class="fl-hd">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(x){return'<span>'+x+'</span>';}).join('')+'</div><div class="fl-grid">';
   for(var i=0;i<WK*7;i++){var k=flAdd(start,i),es=ev[k]||[],wd=flDt(k).getDay(),wknd=wd===0||wd===6;cal+='<div class="fl-cell'+(wknd?' off':'')+(flShootDay(k)?' sd':'')+(k===todayStr?' td':'')+'" ondragover="flAllow(event)" ondragenter="this.classList.add(\'dz\')" ondragleave="this.classList.remove(\'dz\')" ondrop="flDrop(event,\''+k+'\')"><span class="dn">'+(flDt(k).getDate()===1||i===0?flMday(k).replace(/^\w+, /,''):flDt(k).getDate())+'</span>'+es.map(function(x){return'<span class="fl-ev'+(x.done?' done':'')+'" draggable="true" title="Drag to move" ondragstart="flDrag(event,\''+x.pid+'\',\''+x.cid+'\',\''+x.typ+'\')" style="background:'+x.c+'">'+(x.done?'\u2713 ':'')+esc(x.t)+'</span>';}).join('')+'</div>';}
@@ -1359,15 +1389,15 @@ function loadBiz(){
   if(!BIZ)BIZ=bizDefault();
   // ensure every category exists (forward-compatible)
   BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});
-  if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};
+  if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};if(typeof BIZ.incomeGoal!=='number')BIZ.incomeGoal=10000;
   if(typeof LIVE!=='undefined'&&LIVE&&typeof db!=='undefined'&&db&&!bizSubbed){
     bizSubbed=true;
     try{db.collection('crm').doc('_studio').onSnapshot(function(doc){
       var d=doc.data();if(!d||!d.biz)return;
       try{var remote=JSON.parse(d.biz);var rt=d._ts_biz||0;var lt=+(localStorage.getItem(bizLSKey()+'_ts')||0);
-        if(rt>=lt){BIZ=remote;BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};
+        if(rt>=lt){BIZ=remote;BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};if(typeof BIZ.incomeGoal!=='number')BIZ.incomeGoal=10000;
           try{localStorage.setItem(bizLSKey(),JSON.stringify(BIZ));localStorage.setItem(bizLSKey()+'_ts',rt);}catch(e){}
-          if(activeClient==='business')renderBiz();}
+          if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}}
       }catch(e){}
     },function(e){console.warn('biz snap',e);});}catch(e){}
   }
@@ -1411,6 +1441,8 @@ function bizAddIncome(){
   if(a)a.value='';if(l)l.value='';saveBiz();renderBiz();
 }
 function bizDelIncome(id){var b=loadBiz();b.income=b.income.filter(function(r){return r.id!==id;});saveBiz();renderBiz();}
+function bizSetGoal(v){var b=loadBiz();b.incomeGoal=Math.max(0,Math.round(+v||0));saveBiz();if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}}
+function bizAddPay(){var inp=document.getElementById('sbPay');if(!inp)return;var amt=+inp.value||0;if(amt<=0){try{toast('Enter an amount','bad');}catch(e){}return;}var b=loadBiz();b.income.push({id:uid4(),date:bizToday(),amt:amt,label:'Payment'});saveBiz();inp.value='';if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}try{toast('Payment logged','good');}catch(e){}}
 function bizIncomeSum(fromKey){
   var b=loadBiz();return b.income.filter(function(r){return !fromKey||r.date>=fromKey;}).reduce(function(s,r){return s+(+r.amt||0);},0);
 }
