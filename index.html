@@ -312,6 +312,7 @@ a:hover{text-decoration:underline}
 .gm .gml{font-size:11px;color:var(--muted);margin-top:3px}
 .gm .gmv{font-size:11px;font-weight:800;color:var(--ink)}
 .gm .gmv.hit{color:var(--good,#15803d)}
+.gm .gmover{font-size:10px;font-weight:700;color:var(--good,#15803d)}
 .goalpast{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .goalpast .sub{font-size:12px}
 .goalpast select,.goalpast input{border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font:inherit}
@@ -654,12 +655,13 @@ function renderDashboard(){
   var _nowd=new Date(),_yr=_nowd.getFullYear(),_curMo=_nowd.getMonth();
   var months=[];for(var mo=0;mo<12;mo++){var mk=_yr+'-'+String(mo+1).padStart(2,'0');var mb=shoots.filter(function(s){return (s.shoot||'').slice(0,7)===mk;}).reduce(function(a,s){return a+s.price;},0);var mv=(mk in ma)?(+ma[mk]||0):mb;months.push({mk:mk,label:new Date(_yr,mo,1).toLocaleDateString('en-US',{month:'short'}),val:mv,manual:(mk in ma),hit:goal>0&&mv>=goal,future:mo>_curMo});}
   var yearTotal=months.reduce(function(a,m){return a+(m.future?0:m.val);},0);
+  function kc(n){return n>=1000?Math.round(n/1000)+'k':(n?'<1k':'\u2013');}
   var goalCard='<div class="card sb-goal"><div class="sb-goalhd"><b>\ud83c\udfaf Monthly income goal</b><span class="sub">Goal $<input id="sbGoal" type="number" value="'+goal+'" min="0" step="500" onchange="bizSetGoal(this.value)" class="goalinp"> \u00b7 raise it as you hit it</span></div>'
     +'<div class="goalbar"><span class="bk" style="width:'+bpct+'%"></span><span class="pd" style="width:'+gpct+'%"></span></div>'
     +'<div class="goalrow"><span>Made <b>'+money(ymMade)+'</b></span><span>Booked <b>'+money(ymBooked)+'</b></span><span><b>'+gpct+'%</b> of goal</span><span>'+(goal>0&&ymMade>=goal?'<b style="color:var(--good)">Goal hit \ud83c\udf89</b>':'<b>'+money(toGo)+'</b> to go')+'</span></div>'
     +'<div class="goalpay"><input id="sbPay" type="number" inputmode="decimal" placeholder="Log income this month ($)"><button class="btn sm" onclick="bizAddPay()">Add income</button></div>'
     +'<div class="goalyr"><span class="sub">'+_yr+' so far</span><b>'+money(yearTotal)+'</b></div>'
-    +'<div class="goalmonths">'+months.map(function(m){var hh=goal>0?Math.max(4,Math.min(100,Math.round(m.val/goal*100))):4;return '<div class="gm'+(m.future?' fut':'')+'" title="'+m.label+': '+(m.future?'upcoming':money(m.val)+(m.manual?' (entered)':''))+'"><div class="gmbar"><span class="'+(m.hit?'hit':'')+'" style="height:'+(m.future?0:hh)+'%"></span></div><div class="gml">'+m.label+(m.manual?'*':'')+'</div><div class="gmv '+(m.hit?'hit':'')+'">'+(m.future?'':(m.hit?'\u2713':(m.val>=1000?Math.round(m.val/1000)+'k':m.val?'<1k':'\u2013')))+'</div></div>';}).join('')+'</div>'
+    +'<div class="goalmonths">'+months.map(function(m){var hh=goal>0?Math.max(4,Math.min(100,Math.round(m.val/goal*100))):4;return '<div class="gm'+(m.future?' fut':'')+'" title="'+m.label+': '+(m.future?'upcoming':money(m.val)+(m.manual?' (entered)':''))+'"><div class="gmbar"><span class="'+(m.hit?'hit':'')+'" style="height:'+(m.future?0:hh)+'%"></span></div><div class="gml">'+m.label+(m.manual?'*':'')+'</div><div class="gmv '+(m.hit?'hit':'')+'">'+(m.future?'':(m.hit?'\u2713 ':'')+kc(m.val))+'</div>'+(m.hit&&m.val>goal?'<div class="gmover">+'+kc(m.val-goal)+'</div>':'')+'</div>';}).join('')+'</div>'
     +'<div class="goalpast"><span class="sub">Enter a month:</span><select id="sbMoSel">'+months.filter(function(m){return !m.future;}).map(function(m){return '<option value="'+m.mk+'"'+(m.mk===ym?' selected':'')+'>'+m.label+' '+_yr+'</option>';}).join('')+'</select><input id="sbMoAmt" type="number" inputmode="decimal" placeholder="What you made ($)"><button class="btn sm" onclick="bizSetMonth()">Save</button></div></div>';
   h+=goalCard;
   var ev={};shoots.forEach(function(s){var col=cmap[s.pid],nm=s.client.length>7?s.client.slice(0,7):s.client,dvd=s.bstage===2;function P(k,t,typ,done){var i=Math.round((flDt(k)-flDt(start))/864e5);if(i<0||i>=WK*7)return;(ev[k]=ev[k]||[]).push({c:col,t:t,typ:typ,done:done,pid:s.pid,cid:s.cid});}P(s.shoot,nm+' shoot','shoot');P(s.edit,nm+' edit','edit');P(s.deliver,(dvd?nm+' delivered':nm+' deliver'),'deliver',dvd);});
