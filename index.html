@@ -646,18 +646,18 @@ function renderDashboard(){
   var dst=cnt(dailyC,bdone),wst=cnt(weekC,wdone);
   function sect(title,cats,done,fn,st){var s='<div class="card" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><b style="font-size:13px">'+title+'</b><span class="sub">'+st.pct+'% \u00b7 '+st.d+'/'+st.t+'</span></div>';cats.forEach(function(c){var tasks=b.cats[c.k]||[];if(!tasks.length)return;s+='<div class="sb-cat"><b>'+c.l+'</b>'+tasks.map(function(t){var dn=!!done[t.id];return '<div class="sb-chk'+(dn?' done':'')+'" onclick="'+fn+'(\''+c.k+'\',\''+t.id+'\')"><span class="box">'+(dn?'\u2713':'')+'</span><span>'+esc(t.t)+'</span></div>';}).join('')+'</div>';});return s+'</div>';}
   var chk='<div class="sb-rail">'+sect('\u2705 Daily ops',dailyC,bdone,'bizToggle',dst)+(weekC.length?'<div style="height:10px"></div>'+sect('\ud83d\uddd3\ufe0f This week',weekC,wdone,'bizToggleW',wst):'')+'</div>';
+  var ma=b.monthActual||{};
   var goal=+b.incomeGoal||0;
   var ymBooked=shoots.filter(function(s){return (s.shoot||'').slice(0,7)===ym;}).reduce(function(a,s){return a+s.price;},0);
-  var ymPaid=(b.income||[]).filter(function(r){return (r.date||'').slice(0,7)===ym;}).reduce(function(a,r){return a+(+r.amt||0);},0);
-  var gpct=goal>0?Math.min(100,Math.round(ymBooked/goal*100)):0,ppct=goal>0?Math.min(100,Math.round(ymPaid/goal*100)):0,toGo=Math.max(0,goal-ymBooked);
-  var ma=b.monthActual||{};
+  var ymMade=+(ma[ym]||0);
+  var gpct=goal>0?Math.min(100,Math.round(ymMade/goal*100)):0,bpct=goal>0?Math.min(100,Math.round(ymBooked/goal*100)):0,toGo=Math.max(0,goal-ymMade);
   var _nowd=new Date(),_yr=_nowd.getFullYear(),_curMo=_nowd.getMonth();
   var months=[];for(var mo=0;mo<12;mo++){var mk=_yr+'-'+String(mo+1).padStart(2,'0');var mb=shoots.filter(function(s){return (s.shoot||'').slice(0,7)===mk;}).reduce(function(a,s){return a+s.price;},0);var mv=(mk in ma)?(+ma[mk]||0):mb;months.push({mk:mk,label:new Date(_yr,mo,1).toLocaleDateString('en-US',{month:'short'}),val:mv,manual:(mk in ma),hit:goal>0&&mv>=goal,future:mo>_curMo});}
   var yearTotal=months.reduce(function(a,m){return a+(m.future?0:m.val);},0);
   var goalCard='<div class="card sb-goal"><div class="sb-goalhd"><b>\ud83c\udfaf Monthly income goal</b><span class="sub">Goal $<input id="sbGoal" type="number" value="'+goal+'" min="0" step="500" onchange="bizSetGoal(this.value)" class="goalinp"> \u00b7 raise it as you hit it</span></div>'
-    +'<div class="goalbar"><span class="bk" style="width:'+gpct+'%"></span><span class="pd" style="width:'+ppct+'%"></span></div>'
-    +'<div class="goalrow"><span>Booked <b>'+money(ymBooked)+'</b></span><span>Paid <b>'+money(ymPaid)+'</b></span><span><b>'+gpct+'%</b> of goal</span><span>'+(toGo>0?'<b>'+money(toGo)+'</b> to go':'<b style="color:var(--good)">Goal hit \ud83c\udf89</b>')+'</span></div>'
-    +'<div class="goalpay"><input id="sbPay" type="number" inputmode="decimal" placeholder="Log a payment ($)"><button class="btn sm" onclick="bizAddPay()">Add payment</button></div>'
+    +'<div class="goalbar"><span class="bk" style="width:'+bpct+'%"></span><span class="pd" style="width:'+gpct+'%"></span></div>'
+    +'<div class="goalrow"><span>Made <b>'+money(ymMade)+'</b></span><span>Booked <b>'+money(ymBooked)+'</b></span><span><b>'+gpct+'%</b> of goal</span><span>'+(goal>0&&ymMade>=goal?'<b style="color:var(--good)">Goal hit \ud83c\udf89</b>':'<b>'+money(toGo)+'</b> to go')+'</span></div>'
+    +'<div class="goalpay"><input id="sbPay" type="number" inputmode="decimal" placeholder="Log income this month ($)"><button class="btn sm" onclick="bizAddPay()">Add income</button></div>'
     +'<div class="goalyr"><span class="sub">'+_yr+' so far</span><b>'+money(yearTotal)+'</b></div>'
     +'<div class="goalmonths">'+months.map(function(m){var hh=goal>0?Math.max(4,Math.min(100,Math.round(m.val/goal*100))):4;return '<div class="gm'+(m.future?' fut':'')+'" title="'+m.label+': '+(m.future?'upcoming':money(m.val)+(m.manual?' (entered)':''))+'"><div class="gmbar"><span class="'+(m.hit?'hit':'')+'" style="height:'+(m.future?0:hh)+'%"></span></div><div class="gml">'+m.label+(m.manual?'*':'')+'</div><div class="gmv '+(m.hit?'hit':'')+'">'+(m.future?'':(m.hit?'\u2713':(m.val>=1000?Math.round(m.val/1000)+'k':m.val?'<1k':'\u2013')))+'</div></div>';}).join('')+'</div>'
     +'<div class="goalpast"><span class="sub">Enter a month:</span><select id="sbMoSel">'+months.filter(function(m){return !m.future;}).map(function(m){return '<option value="'+m.mk+'"'+(m.mk===ym?' selected':'')+'>'+m.label+' '+_yr+'</option>';}).join('')+'</select><input id="sbMoAmt" type="number" inputmode="decimal" placeholder="What you made ($)"><button class="btn sm" onclick="bizSetMonth()">Save</button></div></div>';
@@ -1455,7 +1455,7 @@ function bizAddIncome(){
 function bizDelIncome(id){var b=loadBiz();b.income=b.income.filter(function(r){return r.id!==id;});saveBiz();renderBiz();}
 function bizSetGoal(v){var b=loadBiz();b.incomeGoal=Math.max(0,Math.round(+v||0));saveBiz();if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}}
 function bizSetMonth(){var sel=document.getElementById('sbMoSel'),amt=document.getElementById('sbMoAmt');if(!sel)return;var mk=sel.value;var v=amt?+amt.value||0:0;var b=loadBiz();if(!b.monthActual)b.monthActual={};if(v>0)b.monthActual[mk]=Math.round(v);else delete b.monthActual[mk];saveBiz();if(amt)amt.value='';if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}try{toast('Saved','good');}catch(e){}}
-function bizAddPay(){var inp=document.getElementById('sbPay');if(!inp)return;var amt=+inp.value||0;if(amt<=0){try{toast('Enter an amount','bad');}catch(e){}return;}var b=loadBiz();b.income.push({id:uid4(),date:bizToday(),amt:amt,label:'Payment'});saveBiz();inp.value='';if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}try{toast('Payment logged','good');}catch(e){}}
+function bizAddPay(){var inp=document.getElementById('sbPay');if(!inp)return;var amt=+inp.value||0;if(amt<=0){try{toast('Enter an amount','bad');}catch(e){}return;}var b=loadBiz();if(!b.monthActual)b.monthActual={};var k=bizToday().slice(0,7);b.monthActual[k]=(+b.monthActual[k]||0)+Math.round(amt);saveBiz();inp.value='';if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}try{toast('Income logged','good');}catch(e){}}
 function bizIncomeSum(fromKey){
   var b=loadBiz();return b.income.filter(function(r){return !fromKey||r.date>=fromKey;}).reduce(function(s,r){return s+(+r.amt||0);},0);
 }
