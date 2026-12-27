@@ -309,6 +309,10 @@ a:hover{text-decoration:underline}
 .gm .gml{font-size:11px;color:var(--muted);margin-top:3px}
 .gm .gmv{font-size:11px;font-weight:800;color:var(--ink)}
 .gm .gmv.hit{color:var(--good,#15803d)}
+.goalpast{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.goalpast .sub{font-size:12px}
+.goalpast select,.goalpast input{border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font:inherit}
+.goalpast input{flex:1;min-width:120px}
 </style>
 </head>
 <body>
@@ -643,12 +647,14 @@ function renderDashboard(){
   var ymBooked=shoots.filter(function(s){return (s.shoot||'').slice(0,7)===ym;}).reduce(function(a,s){return a+s.price;},0);
   var ymPaid=(b.income||[]).filter(function(r){return (r.date||'').slice(0,7)===ym;}).reduce(function(a,r){return a+(+r.amt||0);},0);
   var gpct=goal>0?Math.min(100,Math.round(ymBooked/goal*100)):0,ppct=goal>0?Math.min(100,Math.round(ymPaid/goal*100)):0,toGo=Math.max(0,goal-ymBooked);
-  var months=[];for(var mi=5;mi>=0;mi--){var dd=new Date();dd.setDate(1);dd.setMonth(dd.getMonth()-mi);var mk=dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0');var mb=shoots.filter(function(s){return (s.shoot||'').slice(0,7)===mk;}).reduce(function(a,s){return a+s.price;},0);months.push({label:dd.toLocaleDateString('en-US',{month:'short'}),booked:mb,hit:goal>0&&mb>=goal});}
+  var ma=b.monthActual||{};
+  var months=[];for(var mi=5;mi>=0;mi--){var dd=new Date();dd.setDate(1);dd.setMonth(dd.getMonth()-mi);var mk=dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0');var mb=shoots.filter(function(s){return (s.shoot||'').slice(0,7)===mk;}).reduce(function(a,s){return a+s.price;},0);var mv=(mk in ma)?(+ma[mk]||0):mb;months.push({mk:mk,label:dd.toLocaleDateString('en-US',{month:'short'}),val:mv,manual:(mk in ma),hit:goal>0&&mv>=goal});}
   var goalCard='<div class="card sb-goal"><div class="sb-goalhd"><b>\ud83c\udfaf Monthly income goal</b><span class="sub">Goal $<input id="sbGoal" type="number" value="'+goal+'" min="0" step="500" onchange="bizSetGoal(this.value)" class="goalinp"> \u00b7 raise it as you hit it</span></div>'
     +'<div class="goalbar"><span class="bk" style="width:'+gpct+'%"></span><span class="pd" style="width:'+ppct+'%"></span></div>'
     +'<div class="goalrow"><span>Booked <b>'+money(ymBooked)+'</b></span><span>Paid <b>'+money(ymPaid)+'</b></span><span><b>'+gpct+'%</b> of goal</span><span>'+(toGo>0?'<b>'+money(toGo)+'</b> to go':'<b style="color:var(--good)">Goal hit \ud83c\udf89</b>')+'</span></div>'
     +'<div class="goalpay"><input id="sbPay" type="number" inputmode="decimal" placeholder="Log a payment ($)"><button class="btn sm" onclick="bizAddPay()">Add payment</button></div>'
-    +'<div class="goalmonths">'+months.map(function(m){var hh=goal>0?Math.max(4,Math.min(100,Math.round(m.booked/goal*100))):4;return '<div class="gm" title="'+m.label+': '+money(m.booked)+'"><div class="gmbar"><span class="'+(m.hit?'hit':'')+'" style="height:'+hh+'%"></span></div><div class="gml">'+m.label+'</div><div class="gmv '+(m.hit?'hit':'')+'">'+(m.hit?'\u2713':(m.booked>=1000?Math.round(m.booked/1000)+'k':m.booked?'<1k':'\u2013'))+'</div></div>';}).join('')+'</div></div>';
+    +'<div class="goalmonths">'+months.map(function(m){var hh=goal>0?Math.max(4,Math.min(100,Math.round(m.val/goal*100))):4;return '<div class="gm" title="'+m.label+': '+money(m.val)+(m.manual?' (entered)':'')+'"><div class="gmbar"><span class="'+(m.hit?'hit':'')+'" style="height:'+hh+'%"></span></div><div class="gml">'+m.label+(m.manual?'*':'')+'</div><div class="gmv '+(m.hit?'hit':'')+'">'+(m.hit?'\u2713':(m.val>=1000?Math.round(m.val/1000)+'k':m.val?'<1k':'\u2013'))+'</div></div>';}).join('')+'</div>'
+    +'<div class="goalpast"><span class="sub">Enter a past month:</span><select id="sbMoSel">'+months.map(function(m){return '<option value="'+m.mk+'">'+m.label+'</option>';}).join('')+'</select><input id="sbMoAmt" type="number" inputmode="decimal" placeholder="What you made ($)"><button class="btn sm" onclick="bizSetMonth()">Save</button></div></div>';
   h+=goalCard;
   var ev={};shoots.forEach(function(s){var col=cmap[s.pid],nm=s.client.length>7?s.client.slice(0,7):s.client,dvd=s.bstage===2;function P(k,t,typ,done){var i=Math.round((flDt(k)-flDt(start))/864e5);if(i<0||i>=WK*7)return;(ev[k]=ev[k]||[]).push({c:col,t:t,typ:typ,done:done,pid:s.pid,cid:s.cid});}P(s.shoot,nm+' shoot','shoot');P(s.edit,nm+' edit','edit');P(s.deliver,(dvd?nm+' delivered':nm+' deliver'),'deliver',dvd);});
   var cal='<div><div class="fl-hd">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(x){return'<span>'+x+'</span>';}).join('')+'</div><div class="fl-grid">';
@@ -1389,13 +1395,13 @@ function loadBiz(){
   if(!BIZ)BIZ=bizDefault();
   // ensure every category exists (forward-compatible)
   BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});
-  if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};if(typeof BIZ.incomeGoal!=='number')BIZ.incomeGoal=10000;
+  if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};if(typeof BIZ.incomeGoal!=='number')BIZ.incomeGoal=10000;if(!BIZ.monthActual)BIZ.monthActual={};
   if(typeof LIVE!=='undefined'&&LIVE&&typeof db!=='undefined'&&db&&!bizSubbed){
     bizSubbed=true;
     try{db.collection('crm').doc('_studio').onSnapshot(function(doc){
       var d=doc.data();if(!d||!d.biz)return;
       try{var remote=JSON.parse(d.biz);var rt=d._ts_biz||0;var lt=+(localStorage.getItem(bizLSKey()+'_ts')||0);
-        if(rt>=lt){BIZ=remote;BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};if(typeof BIZ.incomeGoal!=='number')BIZ.incomeGoal=10000;
+        if(rt>=lt){BIZ=remote;BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};if(typeof BIZ.incomeGoal!=='number')BIZ.incomeGoal=10000;if(!BIZ.monthActual)BIZ.monthActual={};
           try{localStorage.setItem(bizLSKey(),JSON.stringify(BIZ));localStorage.setItem(bizLSKey()+'_ts',rt);}catch(e){}
           if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}}
       }catch(e){}
@@ -1442,6 +1448,7 @@ function bizAddIncome(){
 }
 function bizDelIncome(id){var b=loadBiz();b.income=b.income.filter(function(r){return r.id!==id;});saveBiz();renderBiz();}
 function bizSetGoal(v){var b=loadBiz();b.incomeGoal=Math.max(0,Math.round(+v||0));saveBiz();if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}}
+function bizSetMonth(){var sel=document.getElementById('sbMoSel'),amt=document.getElementById('sbMoAmt');if(!sel)return;var mk=sel.value;var v=amt?+amt.value||0:0;var b=loadBiz();if(!b.monthActual)b.monthActual={};if(v>0)b.monthActual[mk]=Math.round(v);else delete b.monthActual[mk];saveBiz();if(amt)amt.value='';if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}try{toast('Saved','good');}catch(e){}}
 function bizAddPay(){var inp=document.getElementById('sbPay');if(!inp)return;var amt=+inp.value||0;if(amt<=0){try{toast('Enter an amount','bad');}catch(e){}return;}var b=loadBiz();b.income.push({id:uid4(),date:bizToday(),amt:amt,label:'Payment'});saveBiz();inp.value='';if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}try{toast('Payment logged','good');}catch(e){}}
 function bizIncomeSum(fromKey){
   var b=loadBiz();return b.income.filter(function(r){return !fromKey||r.date>=fromKey;}).reduce(function(s,r){return s+(+r.amt||0);},0);
