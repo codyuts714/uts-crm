@@ -1,5 +1,5 @@
 /* UTS Client CRM service worker */
-const CACHE_VERSION = "uts-crm-v16";
+const CACHE_VERSION = "uts-crm-v17";
 const ASSETS = [
   './',
   './index.html',
