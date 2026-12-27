@@ -301,6 +301,24 @@ a:hover{text-decoration:underline}
 .goalrow b{color:var(--ink)}
 .goalpay{display:flex;gap:8px;margin-top:10px}
 .goalpay input{flex:1;min-width:0;border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font:inherit}
+.sb-leads{margin-top:12px}
+.leadadd{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.leadadd input,.leadadd select{border:1px solid var(--line2);border-radius:10px;padding:8px 10px;font:inherit}
+.leadadd #ldName{flex:1;min-width:140px}
+.leadadd #ldValue{width:120px}
+.leadcols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.leadcol{background:var(--line);border-radius:12px;padding:8px;min-height:60px}
+.lchd{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin-bottom:6px;display:flex;justify-content:space-between}
+.lchd span{background:var(--line2);border-radius:20px;padding:0 7px;color:var(--ink)}
+.lcard{background:#fff;border:1px solid var(--line2);border-radius:10px;padding:7px 8px;margin-bottom:6px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.lcard .ln{font-weight:700;font-size:12.5px;line-height:1.2}
+.lcard .lmeta{display:flex;gap:6px;align-items:center;margin:4px 0}
+.lcard .lsrc{color:#fff;font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:20px}
+.lcard .lval{font-size:11px;font-weight:800;color:var(--ink)}
+.lcard .lacts{display:flex;gap:4px}
+.lcard .lacts button{flex:0 0 auto;border:1px solid var(--line2);background:#fffbe8;border-radius:7px;padding:2px 7px;font-size:11px;cursor:pointer;line-height:1.3}
+.lcard .lacts button.go{background:var(--pink,#e0a400);color:#2a1e00;border-color:transparent;font-weight:800;flex:1}
+@media(max-width:760px){.leadcols{grid-template-columns:1fr 1fr;overflow-x:visible}}
 .goalyrtoggle{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);cursor:pointer;font-weight:700;font-size:13.5px;color:var(--ink);user-select:none}
 .goalyrtoggle .sub{font-weight:500}
 .goalmonths{display:flex;gap:7px;margin-top:8px;align-items:flex-end;overflow-x:auto}
@@ -665,6 +683,12 @@ function renderDashboard(){
     +(sbYearOpen?('<div class="goalmonths">'+months.map(function(m){var hh=goal>0?Math.max(4,Math.min(100,Math.round(m.val/goal*100))):4;return '<div class="gm'+(m.future?' fut':'')+'" title="'+m.label+': '+(m.future?'upcoming':money(m.val)+(m.manual?' (entered)':''))+'"><div class="gmbar"><span class="'+(m.hit?'hit':'')+'" style="height:'+(m.future?0:hh)+'%"></span></div><div class="gml">'+m.label+(m.manual?'*':'')+'</div><div class="gmv '+(m.hit?'hit':'')+'">'+(m.future?'':(m.hit?'\u2713 ':'')+kc(m.val))+'</div>'+(m.hit&&m.val>goal?'<div class="gmover">+'+kc(m.val-goal)+'</div>':'')+'</div>';}).join('')+'</div>'
     +'<div class="goalpast"><span class="sub">Enter a month:</span><select id="sbMoSel">'+months.filter(function(m){return !m.future;}).map(function(m){return '<option value="'+m.mk+'"'+(m.mk===ym?' selected':'')+'>'+m.label+' '+_yr+'</option>';}).join('')+'</select><input id="sbMoAmt" type="number" inputmode="decimal" placeholder="What you made ($)"><button class="btn sm" onclick="bizSetMonth()">Save</button></div>'):'')+'</div>';
   h+=goalCard;
+  var leads=(b.leads||[]);var leadPipe=leads.reduce(function(a,l){return a+(+l.value||0);},0);
+  var srcBadge={DM:'#7c3aed',Email:'#2563eb',Text:'#15803d',Referral:'#e0a400',Other:'#64748b'};
+  var leadsCard='<div class="card sb-leads"><div class="sb-goalhd"><b>\ud83d\udd25 Leads</b><span class="sub">'+leads.length+' in play \u00b7 '+money(leadPipe)+' potential</span></div>'
+    +'<div class="leadadd"><input id="ldName" placeholder="New lead name" onkeydown="if(event.key===\'Enter\')bizAddLead()"><select id="ldSource">'+LEAD_SRC.map(function(s){return '<option>'+s+'</option>';}).join('')+'</select><input id="ldValue" type="number" inputmode="decimal" placeholder="$ (optional)"><button class="btn primary sm" onclick="bizAddLead()">Add lead</button></div>'
+    +'<div class="leadcols">'+LEAD_STAGES.map(function(st,si){var inSt=leads.filter(function(l){return (l.stage||'New')===st;});return '<div class="leadcol"><div class="lchd">'+st+' <span>'+inSt.length+'</span></div>'+inSt.map(function(l){var c=srcBadge[l.source]||'#64748b';return '<div class="lcard"><div class="ln">'+esc(l.name)+'</div><div class="lmeta"><span class="lsrc" style="background:'+c+'">'+esc(l.source||'')+'</span>'+(l.value?'<span class="lval">'+money(l.value)+'</span>':'')+'</div><div class="lacts">'+(si>0?'<button title="Back" onclick="leadMove(\''+l.id+'\',-1)">\u25c2</button>':'')+(st==='Won'?'<button class="go" title="Book it" onclick="leadBook(\''+l.id+'\')">Book \u2192</button>':'<button class="go" title="Advance" onclick="leadMove(\''+l.id+'\',1)">\u25b8</button>')+'<button title="Remove" onclick="leadLost(\''+l.id+'\')">\u2715</button></div></div>';}).join('')+'</div>';}).join('')+'</div></div>';
+  h+=leadsCard;
   var ev={};shoots.forEach(function(s){var col=cmap[s.pid],nm=s.client.length>7?s.client.slice(0,7):s.client,dvd=s.bstage===2;function P(k,t,typ,done){var i=Math.round((flDt(k)-flDt(start))/864e5);if(i<0||i>=WK*7)return;(ev[k]=ev[k]||[]).push({c:col,t:t,typ:typ,done:done,pid:s.pid,cid:s.cid});}P(s.shoot,nm+' shoot','shoot');P(s.edit,nm+' edit','edit');P(s.deliver,(dvd?nm+' delivered':nm+' deliver'),'deliver',dvd);});
   var cal='<div><div class="fl-hd">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(x){return'<span>'+x+'</span>';}).join('')+'</div><div class="fl-grid">';
   for(var i=0;i<WK*7;i++){var k=flAdd(start,i),es=ev[k]||[],wd=flDt(k).getDay(),wknd=wd===0||wd===6;cal+='<div class="fl-cell'+(wknd?' off':'')+(flShootDay(k)?' sd':'')+(k===todayStr?' td':'')+'" ondragover="flAllow(event)" ondragenter="this.classList.add(\'dz\')" ondragleave="this.classList.remove(\'dz\')" ondrop="flDrop(event,\''+k+'\')"><span class="dn">'+(flDt(k).getDate()===1||i===0?flMday(k).replace(/^\w+, /,''):flDt(k).getDate())+'</span>'+es.map(function(x){return'<span class="fl-ev'+(x.done?' done':'')+'" draggable="true" title="Drag to move" ondragstart="flDrag(event,\''+x.pid+'\',\''+x.cid+'\',\''+x.typ+'\')" style="background:'+x.c+'">'+(x.done?'\u2713 ':'')+esc(x.t)+'</span>';}).join('')+'</div>';}
@@ -1367,6 +1391,8 @@ function seedDemo(){
    + bridge hooks for Gemma (Pass 2 reads window.crmBizBridge)
 ========================================================= */
 function bizToday(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+const LEAD_STAGES=['New','Contacted','Call','Quoted','Won'];
+const LEAD_SRC=['DM','Email','Text','Referral','Other'];
 const BIZ_CATS=[
   {k:'sales',   l:'💰 Sales & Growth', seed:['Pitch','Follow up leads','Make / push high-ticket offer']},
   {k:'vis',     l:'📣 UTS Visibility', seed:['Post proof / result / testimonial','Post on UTS daily - multiple platforms','Engage with 10 local businesses or accounts','Post BTS client or offer']},
@@ -1404,13 +1430,13 @@ function loadBiz(){
   if(!BIZ)BIZ=bizDefault();
   // ensure every category exists (forward-compatible)
   BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});
-  if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};if(typeof BIZ.incomeGoal!=='number')BIZ.incomeGoal=10000;if(!BIZ.monthActual)BIZ.monthActual={};
+  if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};if(typeof BIZ.incomeGoal!=='number')BIZ.incomeGoal=10000;if(!BIZ.monthActual)BIZ.monthActual={};if(!BIZ.leads)BIZ.leads=[];
   if(typeof LIVE!=='undefined'&&LIVE&&typeof db!=='undefined'&&db&&!bizSubbed){
     bizSubbed=true;
     try{db.collection('crm').doc('_studio').onSnapshot(function(doc){
       var d=doc.data();if(!d||!d.biz)return;
       try{var remote=JSON.parse(d.biz);var rt=d._ts_biz||0;var lt=+(localStorage.getItem(bizLSKey()+'_ts')||0);
-        if(rt>=lt){BIZ=remote;BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};if(typeof BIZ.incomeGoal!=='number')BIZ.incomeGoal=10000;if(!BIZ.monthActual)BIZ.monthActual={};
+        if(rt>=lt){BIZ=remote;BIZ_CATS.forEach(function(c){if(!BIZ.cats[c.k])BIZ.cats[c.k]=[];});if(!BIZ.done)BIZ.done={};if(!BIZ.income)BIZ.income=[];if(!BIZ.deepWork)BIZ.deepWork={};if(typeof BIZ.incomeGoal!=='number')BIZ.incomeGoal=10000;if(!BIZ.monthActual)BIZ.monthActual={};if(!BIZ.leads)BIZ.leads=[];
           try{localStorage.setItem(bizLSKey(),JSON.stringify(BIZ));localStorage.setItem(bizLSKey()+'_ts',rt);}catch(e){}
           if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}}
       }catch(e){}
@@ -1459,6 +1485,19 @@ function bizDelIncome(id){var b=loadBiz();b.income=b.income.filter(function(r){r
 function bizSetGoal(v){var b=loadBiz();b.incomeGoal=Math.max(0,Math.round(+v||0));saveBiz();if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}}
 function bizSetMonth(){var sel=document.getElementById('sbMoSel'),amt=document.getElementById('sbMoAmt');if(!sel)return;var mk=sel.value;var v=amt?+amt.value||0:0;var b=loadBiz();if(!b.monthActual)b.monthActual={};if(v>0)b.monthActual[mk]=Math.round(v);else delete b.monthActual[mk];saveBiz();if(amt)amt.value='';if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}try{toast('Saved','good');}catch(e){}}
 function bizAddPay(){var inp=document.getElementById('sbPay');if(!inp)return;var amt=+inp.value||0;if(amt<=0){try{toast('Enter an amount','bad');}catch(e){}return;}var b=loadBiz();if(!b.monthActual)b.monthActual={};var k=bizToday().slice(0,7);b.monthActual[k]=(+b.monthActual[k]||0)+Math.round(amt);saveBiz();inp.value='';if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}try{toast('Income logged','good');}catch(e){}}
+function dashRe(){if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}}
+function leadFind(id){var b=loadBiz();return (b.leads||[]).filter(function(l){return l.id===id;})[0]||null;}
+function bizAddLead(){var nm=(val('ldName')||'').trim();if(!nm){try{toast('Lead name needed','bad');}catch(e){}return;}var b=loadBiz();if(!b.leads)b.leads=[];b.leads.unshift({id:uid4(),name:nm,source:val('ldSource')||'DM',value:+val('ldValue')||0,note:'',stage:'New',createdAt:Date.now()});saveBiz();var a=document.getElementById('ldName');if(a)a.value='';var v=document.getElementById('ldValue');if(v)v.value='';dashRe();try{toast('Lead added','good');}catch(e){}}
+function leadMove(id,dir){var l=leadFind(id);if(!l)return;var i=LEAD_STAGES.indexOf(l.stage);if(i<0)i=0;i=Math.max(0,Math.min(LEAD_STAGES.length-1,i+dir));l.stage=LEAD_STAGES[i];saveBiz();dashRe();}
+function leadLost(id){var b=loadBiz();b.leads=(b.leads||[]).filter(function(l){return l.id!==id;});saveBiz();dashRe();try{toast('Lead removed','');}catch(e){}}
+function leadBook(id){var l=leadFind(id);if(!l)return;var cid=uid4();var pal=['#c7890a','#2563eb','#0d9488','#d2691e','#db2777','#7c3aed','#15803d','#dc2626'];var color=pal[(MULTI.roster||[]).length%pal.length];
+  MULTI.roster.push({id:cid,name:l.name,color:color,email:''});
+  MULTI.data[cid]={settings:{clientName:l.name,clientEmail:'',studioName:'Under The Sun Studios',studioEmail:'cody@utsmedia.agency',relay:'',color:color},ideas:[],projects:[],reviews:[],deliverables:[],calEntries:[]};
+  MULTI.data[cid].projects.unshift({id:uid4(),title:'Shoot',price:+l.value||0,date:flNextShoot(flAdd(flNow(),7)),time:'10:00',dur:8,notes:'',stage:0,videos:[],supplies:[],links:[],createdAt:Date.now()});
+  if(DEMO){try{localStorage.setItem('utscrm_demo_multi',JSON.stringify(MULTI));}catch(e){}}
+  else if(LIVE&&db){var payload={clientEmail:'',clientName:l.name,color:color};KEYS.forEach(function(k){payload[k]=JSON.stringify(MULTI.data[cid][k]);payload['_ts_'+k]=Date.now();});db.collection('crm').doc(cid).set(payload,{merge:true}).then(function(){subscribeDoc(cid);}).catch(function(e){console.warn(e);});}
+  var b=loadBiz();b.leads=(b.leads||[]).filter(function(x){return x.id!==id;});saveBiz();
+  try{renderClientBar();}catch(e){}dashRe();try{toast('Booked \u2014 new client + shoot','good');}catch(e){}}
 function bizIncomeSum(fromKey){
   var b=loadBiz();return b.income.filter(function(r){return !fromKey||r.date>=fromKey;}).reduce(function(s,r){return s+(+r.amt||0);},0);
 }
