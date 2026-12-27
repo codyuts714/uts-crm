@@ -301,8 +301,8 @@ a:hover{text-decoration:underline}
 .goalrow b{color:var(--ink)}
 .goalpay{display:flex;gap:8px;margin-top:10px}
 .goalpay input{flex:1;min-width:0;border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font:inherit}
-.goalyr{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px}
-.goalyr b{font-size:16px;color:var(--ink)}
+.goalyrtoggle{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);cursor:pointer;font-weight:700;font-size:13.5px;color:var(--ink);user-select:none}
+.goalyrtoggle .sub{font-weight:500}
 .goalmonths{display:flex;gap:7px;margin-top:8px;align-items:flex-end;overflow-x:auto}
 .gm{flex:1;min-width:28px;text-align:center}
 .gm.fut{opacity:.45}
@@ -556,6 +556,7 @@ const OWNER_EMAIL='cody@utsmedia.agency';
 let role='owner', activeClient=null;
 let MULTI={roster:[],data:{}};
 let dashMonthOffset=0;function dashNav(n){dashMonthOffset+=n;renderDashboard();}
+let sbYearOpen=false;function sbToggleYear(){sbYearOpen=!sbYearOpen;if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}}
 function shade(hex,pct){hex=hex||'#e0a400';const n=parseInt(hex.slice(1),16);let r=(n>>16)&255,g=(n>>8)&255,b=n&255;const t=pct<0?0:255,p=Math.abs(pct);r=Math.round((t-r)*p+r);g=Math.round((t-g)*p+g);b=Math.round((t-b)*p+b);return '#'+(1<<24|r<<16|g<<8|b).toString(16).slice(1);}
 function applyTheme(color){color=color||'#e0a400';const r=document.documentElement.style;
   r.setProperty('--pink',color);r.setProperty('--pink-deep',shade(color,-0.18));r.setProperty('--rose',shade(color,0.22));
@@ -660,9 +661,9 @@ function renderDashboard(){
     +'<div class="goalbar"><span class="bk" style="width:'+bpct+'%"></span><span class="pd" style="width:'+gpct+'%"></span></div>'
     +'<div class="goalrow"><span>Made <b>'+money(ymMade)+'</b></span><span>Booked <b>'+money(ymBooked)+'</b></span><span><b>'+gpct+'%</b> of goal</span><span>'+(goal>0&&ymMade>=goal?'<b style="color:var(--good)">Goal hit \ud83c\udf89</b>':'<b>'+money(toGo)+'</b> to go')+'</span></div>'
     +'<div class="goalpay"><input id="sbPay" type="number" inputmode="decimal" placeholder="Log income this month ($)"><button class="btn sm" onclick="bizAddPay()">Add income</button></div>'
-    +'<div class="goalyr"><span class="sub">'+_yr+' so far</span><b>'+money(yearTotal)+'</b></div>'
-    +'<div class="goalmonths">'+months.map(function(m){var hh=goal>0?Math.max(4,Math.min(100,Math.round(m.val/goal*100))):4;return '<div class="gm'+(m.future?' fut':'')+'" title="'+m.label+': '+(m.future?'upcoming':money(m.val)+(m.manual?' (entered)':''))+'"><div class="gmbar"><span class="'+(m.hit?'hit':'')+'" style="height:'+(m.future?0:hh)+'%"></span></div><div class="gml">'+m.label+(m.manual?'*':'')+'</div><div class="gmv '+(m.hit?'hit':'')+'">'+(m.future?'':(m.hit?'\u2713 ':'')+kc(m.val))+'</div>'+(m.hit&&m.val>goal?'<div class="gmover">+'+kc(m.val-goal)+'</div>':'')+'</div>';}).join('')+'</div>'
-    +'<div class="goalpast"><span class="sub">Enter a month:</span><select id="sbMoSel">'+months.filter(function(m){return !m.future;}).map(function(m){return '<option value="'+m.mk+'"'+(m.mk===ym?' selected':'')+'>'+m.label+' '+_yr+'</option>';}).join('')+'</select><input id="sbMoAmt" type="number" inputmode="decimal" placeholder="What you made ($)"><button class="btn sm" onclick="bizSetMonth()">Save</button></div></div>';
+    +'<div class="goalyrtoggle" onclick="sbToggleYear()"><span>'+(sbYearOpen?'\u25be':'\u25b8')+' '+_yr+' by month \u00b7 '+money(yearTotal)+' so far</span><span class="sub">'+(sbYearOpen?'hide':'show')+'</span></div>'
+    +(sbYearOpen?('<div class="goalmonths">'+months.map(function(m){var hh=goal>0?Math.max(4,Math.min(100,Math.round(m.val/goal*100))):4;return '<div class="gm'+(m.future?' fut':'')+'" title="'+m.label+': '+(m.future?'upcoming':money(m.val)+(m.manual?' (entered)':''))+'"><div class="gmbar"><span class="'+(m.hit?'hit':'')+'" style="height:'+(m.future?0:hh)+'%"></span></div><div class="gml">'+m.label+(m.manual?'*':'')+'</div><div class="gmv '+(m.hit?'hit':'')+'">'+(m.future?'':(m.hit?'\u2713 ':'')+kc(m.val))+'</div>'+(m.hit&&m.val>goal?'<div class="gmover">+'+kc(m.val-goal)+'</div>':'')+'</div>';}).join('')+'</div>'
+    +'<div class="goalpast"><span class="sub">Enter a month:</span><select id="sbMoSel">'+months.filter(function(m){return !m.future;}).map(function(m){return '<option value="'+m.mk+'"'+(m.mk===ym?' selected':'')+'>'+m.label+' '+_yr+'</option>';}).join('')+'</select><input id="sbMoAmt" type="number" inputmode="decimal" placeholder="What you made ($)"><button class="btn sm" onclick="bizSetMonth()">Save</button></div>'):'')+'</div>';
   h+=goalCard;
   var ev={};shoots.forEach(function(s){var col=cmap[s.pid],nm=s.client.length>7?s.client.slice(0,7):s.client,dvd=s.bstage===2;function P(k,t,typ,done){var i=Math.round((flDt(k)-flDt(start))/864e5);if(i<0||i>=WK*7)return;(ev[k]=ev[k]||[]).push({c:col,t:t,typ:typ,done:done,pid:s.pid,cid:s.cid});}P(s.shoot,nm+' shoot','shoot');P(s.edit,nm+' edit','edit');P(s.deliver,(dvd?nm+' delivered':nm+' deliver'),'deliver',dvd);});
   var cal='<div><div class="fl-hd">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(x){return'<span>'+x+'</span>';}).join('')+'</div><div class="fl-grid">';
