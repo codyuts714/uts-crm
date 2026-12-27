@@ -1,7 +1,7 @@
 {
-  "name": "UTS STUDIO BRAIN",
-  "short_name": "Studio Brain",
-  "description": "Under The Sun Studios: client CRM: ideas, shoots, calendar, review & deliverables.",
+  "name": "UTS CRM",
+  "short_name": "UTS CRM",
+  "description": "Under The Sun Studios — client CRM: ideas, shoots, calendar, review & deliverables.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -13,6 +13,8 @@ function loadAlign(){
 }
 function saveAlign(){var now=Date.now();try{localStorage.setItem(alignLSKey(),JSON.stringify(ALIGN));localStorage.setItem(alignLSKey()+'_ts',now);}catch(e){}
   if(typeof LIVE!=='undefined'&&LIVE&&db){try{db.collection('crm').doc('_align').set({align:JSON.stringify(ALIGN),_ts:now},{merge:true}).catch(function(){});}catch(e){}}}
+function bizDay(d){d=d||new Date();var x=new Date(d);if(x.getHours()<6)x.setDate(x.getDate()-1);x.setHours(12,0,0,0);return x;}
+function scheduleAlignRollover(){var now=new Date(),nx=new Date(now);nx.setHours(6,0,0,0);if(nx<=now)nx.setDate(nx.getDate()+1);setTimeout(function(){if(activeClient==='align')renderAlign();scheduleAlignRollover();},Math.min(nx-now,2147483647));}
 function aDate(key){var p=key.split('-');return new Date(+p[0],p[1]-1,+p[2],20,0,0);} // noon-ish PT -> 20:00 UTC
 function alignIncome(key){var b=loadBiz();return (b.income||[]).filter(function(r){return r.date===key;}).reduce(function(s,r){return s+(+r.amt||0);},0);}
 function alignExec(key){ // execution: business daily % blended with "did I follow recs"
@@ -21,16 +23,16 @@ function alignExec(key){ // execution: business daily % blended with "did I foll
 function alignEnergy(key){var c=ALIGN.checkins[key];if(!c||c.energy==null)return null;var v=[c.energy,c.focus,c.creativity,c.confidence].filter(function(x){return x!=null;});if(!v.length)return null;return Math.round(v.reduce(function(a,b){return a+b;},0)/v.length*10);}
 function alignBizNorm(key){var inc=alignIncome(key);if(inc<=0)return null;return Math.min(100,Math.round(inc/(ALIGN.cfg.incomeTarget||1000)*100));}
 // save today's forecast ONCE, timestamped, so a prediction is never rewritten after the fact
-function alignTodayForecast(){var k=UTS_ALIGN.isoDay(new Date());var s=UTS_ALIGN.scoreDay(new Date(),ALIGN.rules);if(!ALIGN.forecasts[k]){ALIGN.forecasts[k]={overall:s.overall,at:Date.now()};saveAlign();}return s;}
+function alignTodayForecast(){var bd=bizDay();var k=UTS_ALIGN.isoDay(bd);var s=UTS_ALIGN.scoreDay(bd,ALIGN.rules);if(!ALIGN.forecasts[k]){ALIGN.forecasts[k]={overall:s.overall,at:Date.now()};saveAlign();}return s;}
 var alignRange=30, alignLines={plan:true,biz:true,exec:true,energy:true};
 var WEEKDEF=['Review, planning, recovery','Pipeline & outreach','Sales & meetings','Production & fulfillment','Business development & closing','Visibility, finances, follow-ups','Creative development']; // Sun..Sat
 var ACTION={leadgen:'Source new leads',coldoutreach:'Send cold outreach',warmfollowups:'Follow up warm leads',salescalls:'Book discovery calls',meetings:'Hold client meetings',pitching:'Send pitches',negotiations:'Push proposals to close',closing:'Close a contract',revenue:'Collect on open invoices',creative:'Block creative direction',photography:'Shoot / capture',editing:'Clear edits',social:'Publish posts',personalbranding:'Post 1 proof / result',networking:'Reach new connections',partnerships:'Advance a partnership',financial:'Run the money review',systems:'Fix 1 system or template',product:'Build the product block',strategy:'Plan long-term',rest:'Recover, lighter day'};
-function bestDay(cats){var best=null;for(var i=0;i<7;i++){var d=new Date();d.setDate(d.getDate()+i);var s=UTS_ALIGN.scoreDay(d,ALIGN.rules);var v=cats.reduce(function(a,c){return a+s.scores[c];},0)/cats.length;if(!best||v>best.v)best={v:Math.round(v),day:d.toLocaleDateString('en-US',{weekday:'long'}),date:UTS_ALIGN.isoDay(d)};}return best;}
+function bestDay(cats){var best=null;var base=bizDay();for(var i=0;i<7;i++){var d=new Date(base);d.setDate(base.getDate()+i);var s=UTS_ALIGN.scoreDay(d,ALIGN.rules);var v=cats.reduce(function(a,c){return a+s.scores[c];},0)/cats.length;if(!best||v>best.v)best={v:Math.round(v),day:d.toLocaleDateString('en-US',{weekday:'long'}),date:UTS_ALIGN.isoDay(d)};}return best;}
 function sparkPath(vals,x0,y0,w,h,min,max){var pts=[],n=vals.length;vals.forEach(function(v,i){if(v==null){pts.push(null);return;}var x=x0+(n<2?0:i/(n-1)*w),y=y0+h-(v-min)/(max-min)*h;pts.push([x,y]);});
   var segs=[],cur=[];pts.forEach(function(p){if(p){cur.push(p.map(function(z){return z.toFixed(1);}).join(','));}else{if(cur.length){segs.push(cur);cur=[];}}});if(cur.length)segs.push(cur);
   return segs.map(function(s){return 'M'+s.join(' L');}).join(' ');}
 function alignChart(){
-  var days=[],t=new Date();for(var i=alignRange-1;i>=0;i--){var d=new Date(t);d.setDate(t.getDate()-i);days.push(UTS_ALIGN.isoDay(d));}
+  var days=[],t=bizDay();for(var i=alignRange-1;i>=0;i--){var d=new Date(t);d.setDate(t.getDate()-i);days.push(UTS_ALIGN.isoDay(d));}
   var plan=days.map(function(k){var f=ALIGN.forecasts[k];return f?f.overall:UTS_ALIGN.scoreDay(aDate(k),ALIGN.rules).overall;});
   var biz=days.map(alignBizNorm),exec=days.map(alignExec),energy=days.map(alignEnergy);
   var W=640,H=180,x0=8,y0=8,w=W-16,h=H-30;
@@ -63,18 +65,27 @@ function alignLine(k){alignLines[k]=!alignLines[k];renderAlign();}
 function alignSetRange(n){alignRange=n;renderAlign();}
 function renderAlign(){
   var el=document.getElementById('alignBody');if(!el)return;if(!window.UTS_ALIGN){el.innerHTML='<div class="card"><p class="sub">The astronomy engine did not load. Check your connection and reopen.</p></div>';return;}
-  var A=loadAlign();var s=alignTodayForecast();var now=new Date();var dow=now.getDay();
+  var A=loadAlign();if(!window._alignRoll){window._alignRoll=1;scheduleAlignRollover();}var bday=bizDay();var s=alignTodayForecast();var now=new Date();var dow=bday.getDay();
   var top=UTS_ALIGN.CATS.map(function(c){return [c,s.scores[c]];}).sort(function(a,b){return b[1]-a[1];});
   var pos=UTS_ALIGN.positions(now),m=UTS_ALIGN.moon(now);
   var band=function(v){return v>=65?'#16a34a':v>=45?'#e0a400':'#b3261e';};
   var h='';
-  h+='<div class="card" style="margin-bottom:14px"><div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)">Today, '+now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})+'</div><div style="font-size:44px;font-weight:800;line-height:1;color:'+band(s.overall)+'">'+s.overall+'<span style="font-size:15px;color:var(--muted);font-weight:600"> / 100 alignment</span></div><div style="font-size:12px;color:var(--faint)">Symbolic favorability, not odds of success. '+WEEKDEF[dow]+' day.</div></div><button class="btn primary" onclick="alignCheckin()">Daily check-in</button></div></div>';
+  h+='<div class="card" style="margin-bottom:14px"><div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)">Today, '+bday.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})+'</div><div style="font-size:44px;font-weight:800;line-height:1;color:'+band(s.overall)+'">'+s.overall+'<span style="font-size:15px;color:var(--muted);font-weight:600"> / 100 alignment</span></div><div style="font-size:12px;color:var(--faint)">Symbolic favorability, not odds of success. '+WEEKDEF[dow]+' day. Rolls to the next day at 6:00 AM.</div></div><button class="btn primary" onclick="alignCheckin()">Daily check-in</button></div></div>';
+  // 7-day forecast strip across the top
+  h+='<div class="card" style="margin-bottom:14px"><b style="font-size:16px">7-day forecast</b><div style="display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding-bottom:4px">';
+  for(var i=0;i<7;i++){var fd=new Date(bday);fd.setDate(bday.getDate()+i);var fs=UTS_ALIGN.scoreDay(fd,A.rules);var ft=UTS_ALIGN.CATS.map(function(c){return [c,fs.scores[c]];}).sort(function(a,b){return b[1]-a[1];});
+    h+='<div style="flex:0 0 118px;border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center">'+
+      '<div style="font-size:12px;color:var(--muted);font-weight:700">'+(i===0?'Today':fd.toLocaleDateString("en-US",{weekday:"short"})+" "+fd.getDate())+'</div>'+
+      '<div style="font-size:30px;font-weight:800;line-height:1.1;color:'+band(fs.overall)+'">'+fs.overall+'</div>'+
+      '<div style="font-size:12px;font-weight:700;margin-top:2px">'+UTS_ALIGN.CATLABEL[ft[0][0]]+'</div>'+
+      '<div style="font-size:11px;color:var(--muted);line-height:1.25;margin-top:2px">'+(ACTION[ft[0][0]]||"")+'</div></div>';}
+  h+='</div><div style="font-size:12px;color:var(--faint);margin-top:6px">Each day\'s top focus. Full actions per day are lower down.</div></div>';
   // today actions
   h+='<div class="card" style="margin-bottom:14px"><b style="font-size:16px">Today\'s focus</b><div style="margin-top:10px">'+top.slice(0,3).map(function(x,i){return '<div style="display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line)"><b style="color:'+band(x[1])+';min-width:34px">'+x[1]+'</b><span><b>'+UTS_ALIGN.CATLABEL[x[0]]+'</b><br><span style="font-size:13px;color:var(--muted)">'+(ACTION[x[0]]||'')+(s.why[x[0]]&&s.why[x[0]].length?' · '+s.why[x[0]][0]:'')+'</span></span></div>';}).join('')+'</div>';
   h+='<div style="font-size:12px;color:var(--faint);margin-top:10px">Lowest today: '+top.slice(-2).map(function(x){return UTS_ALIGN.CATLABEL[x[0]]+' ('+x[1]+')';}).join(', ')+'. Deadlines, paid work and real leads always come first, whatever the score.</div></div>';
   // next 7 days, day by day
   h+='<div class="card" style="margin-bottom:14px"><b style="font-size:16px">Next 7 days</b><div style="font-size:12px;color:var(--faint);margin-bottom:4px">What each day leans toward. Your fixed week still runs underneath it.</div>';
-  for(var i=0;i<7;i++){var dd=new Date();dd.setDate(now.getDate()+i);var ds=UTS_ALIGN.scoreDay(dd,A.rules);var dtop=UTS_ALIGN.CATS.map(function(c){return [c,ds.scores[c]];}).sort(function(a,b){return b[1]-a[1];});
+  for(var i=0;i<7;i++){var dd=new Date(bday);dd.setDate(bday.getDate()+i);var ds=UTS_ALIGN.scoreDay(dd,A.rules);var dtop=UTS_ALIGN.CATS.map(function(c){return [c,ds.scores[c]];}).sort(function(a,b){return b[1]-a[1];});
     var lab=(i===0?'Today':i===1?'Tomorrow':dd.toLocaleDateString('en-US',{weekday:'long'}))+', '+dd.toLocaleDateString('en-US',{month:'short',day:'numeric'});
     h+='<div style="border-top:1px solid var(--line);padding:10px 0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b>'+lab+'</b><span style="font-weight:800;color:'+band(ds.overall)+'">'+ds.overall+'</span></div>'+
       '<div style="font-size:12px;color:var(--muted);margin:2px 0 6px">'+WEEKDEF[dd.getDay()]+' · lean: '+UTS_ALIGN.CATLABEL[dtop[0][0]]+', '+UTS_ALIGN.CATLABEL[dtop[1][0]]+'</div>'+
