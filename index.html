@@ -614,10 +614,13 @@ function renderDashboard(){
   var h=dashAlignNote();
   h+='<div class="fl-now"><b>DO THIS NEXT</b><div class="fl-big">'+(na?esc(na):'Book a shoot below')+'</div><span class="sub">'+(editing?'In the edit chair: '+esc(editing.client)+'.':'Edit chair is open.')+'</span></div>';
   h+='<div class="tiles"><div class="tile"><div class="k">Income booked (30d)</div><div class="v pink">'+money(incBooked)+'</div></div><div class="tile"><div class="k">Shoots booked</div><div class="v">'+book.length+' / '+CAP+'</div></div><div class="tile"><div class="k">In pipeline</div><div class="v pink">'+money(pipeline)+'</div></div><div class="tile"><div class="k">Delivered this mo</div><div class="v">'+deliveredMo+'</div></div></div>';
-  var b=loadBiz(),dk=bizToday(),bdone=b.done[dk]||{},bst=bizStats(dk);
-  var chk='<div class="sb-rail"><div class="card" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><b style="font-size:13px">\u2705 Daily ops</b><span class="sub">'+bst.pct+'% \u00b7 '+bst.done+'/'+bst.total+'</span></div>';
-  BIZ_CATS.forEach(function(c){var tasks=b.cats[c.k]||[];if(!tasks.length)return;chk+='<div class="sb-cat"><b>'+c.l+'</b>'+tasks.map(function(t){var dn=!!bdone[t.id];return '<div class="sb-chk'+(dn?' done':'')+'" onclick="bizToggle(\''+c.k+'\',\''+t.id+'\')"><span class="box">'+(dn?'\u2713':'')+'</span><span>'+esc(t.t)+'</span></div>';}).join('')+'</div>';});
-  chk+='</div></div>';
+  var b=loadBiz(),dk=bizToday(),bdone=b.done[dk]||{},wkk=dwWeek(),wdone=b.done[wkk]||{};
+  var midx=0;BIZ_CATS.forEach(function(c,i){if(c.k==='money')midx=i;});
+  var dailyC=BIZ_CATS.slice(0,midx+1),weekC=BIZ_CATS.slice(midx+1);
+  function cnt(cats,done){var t=0,d=0;cats.forEach(function(c){(b.cats[c.k]||[]).forEach(function(x){t++;if(done[x.id])d++;});});return {t:t,d:d,pct:t?Math.round(d/t*100):0};}
+  var dst=cnt(dailyC,bdone),wst=cnt(weekC,wdone);
+  function sect(title,cats,done,fn,st){var s='<div class="card" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><b style="font-size:13px">'+title+'</b><span class="sub">'+st.pct+'% \u00b7 '+st.d+'/'+st.t+'</span></div>';cats.forEach(function(c){var tasks=b.cats[c.k]||[];if(!tasks.length)return;s+='<div class="sb-cat"><b>'+c.l+'</b>'+tasks.map(function(t){var dn=!!done[t.id];return '<div class="sb-chk'+(dn?' done':'')+'" onclick="'+fn+'(\''+c.k+'\',\''+t.id+'\')"><span class="box">'+(dn?'\u2713':'')+'</span><span>'+esc(t.t)+'</span></div>';}).join('')+'</div>';});return s+'</div>';}
+  var chk='<div class="sb-rail">'+sect('\u2705 Daily ops',dailyC,bdone,'bizToggle',dst)+(weekC.length?'<div style="height:10px"></div>'+sect('\ud83d\uddd3\ufe0f This week',weekC,wdone,'bizToggleW',wst):'')+'</div>';
   var ev={};shoots.forEach(function(s){var col=cmap[s.pid],nm=s.client.length>7?s.client.slice(0,7):s.client;function P(k,t){var i=Math.round((flDt(k)-flDt(start))/864e5);if(i<0||i>=WK*7)return;(ev[k]=ev[k]||[]).push({c:col,t:t});}P(s.shoot,nm+' shoot');P(s.edit,nm+' edit');P(s.deliver,nm+' deliver');});
   var cal='<div><div class="fl-hd">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(x){return'<span>'+x+'</span>';}).join('')+'</div><div class="fl-grid">';
   for(var i=0;i<WK*7;i++){var k=flAdd(start,i),es=ev[k]||[],wd=flDt(k).getDay(),wknd=wd===0||wd===6;cal+='<div class="fl-cell'+(wknd?' off':'')+(flShootDay(k)?' sd':'')+(k===todayStr?' td':'')+'"><span class="dn">'+(flDt(k).getDate()===1||i===0?flMday(k).replace(/^\w+, /,''):flDt(k).getDate())+'</span>'+es.map(function(x){return'<span class="fl-ev" style="background:'+x.c+'">'+esc(x.t)+'</span>';}).join('')+'</div>';}
@@ -848,7 +851,7 @@ function flNextEdit(k){for(var i=0;i<16;i++){var d=flDt(k).getDay();if(d===3||d=
 function flMday(k){return flDt(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}
 function flDleft(k){return Math.round((flDt(k)-flDt(flNow()))/864e5)}
 var FLPAL=['#c7890a','#2563eb','#0d9488','#d2691e','#db2777','#7c3aed','#15803d','#dc2626'];
-function flBStage(p){var st=p.stage||0;if(st>=5)return 2;if(st>=3)return 1;return 0;}
+function flBStage(p){var v=p&&p.videos||[];if(v.length&&v.every(function(x){return (x.stage||0)>=3;}))return 2;var st=(p&&p.stage)||0;if(st>=5)return 2;if(st>=3)return 1;return 0;}
 function flStageName(s){return['Scheduled','In edit','Delivered'][s];}
 function flOpen(cid){try{setActiveClient(cid);}catch(e){}go('projects');}
 function flNextShoot(k){for(var i=0;i<16;i++){if(flShootDay(k))return k;k=flAdd(k,1);}return k;}
@@ -1407,6 +1410,11 @@ function bizToggle(catK,taskId){
   var b=loadBiz();var k=bizToday();if(!b.done[k])b.done[k]={};
   if(b.done[k][taskId])delete b.done[k][taskId];else b.done[k][taskId]=true;
   saveBiz();renderBiz();if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}
+}
+function bizToggleW(catK,taskId){
+  var b=loadBiz();var k=dwWeek();if(!b.done[k])b.done[k]={};
+  if(b.done[k][taskId])delete b.done[k][taskId];else b.done[k][taskId]=true;
+  saveBiz();if(activeClient==='dashboard'){try{renderDashboard();}catch(e){}}
 }
 function bizAddTask(catK){
   var inp=document.getElementById('bizadd-'+catK);if(!inp)return;var val=(inp.value||'').trim();if(!val)return;
