@@ -73,7 +73,58 @@ function scoreDay(date,rules){
 function isoDay(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function positions(date){return BODIES.map(b=>{const l=elon(b,date);return {body:b,lon:l,sign:signOf(l),deg:signDeg(l).toFixed(1),house:houseOf(l),retro:isRetro(b,date)};});}
 function moon(date){const ph=A.MoonPhase(date);const names=['New','Waxing crescent','First quarter','Waxing gibbous','Full','Waning gibbous','Last quarter','Waning crescent'];return {phase:ph,name:names[Math.round(ph/45)%8],sign:signOf(elon('Moon',date))};}
+// ---- dignities, chart ruler, natal wealth blueprint (computed, never fabricated) ----
+const RULES_SIGN={Sun:['Leo'],Moon:['Cancer'],Mercury:['Gemini','Virgo'],Venus:['Taurus','Libra'],Mars:['Aries','Scorpio'],Jupiter:['Sagittarius','Pisces'],Saturn:['Capricorn','Aquarius'],Uranus:['Aquarius'],Neptune:['Pisces'],Pluto:['Scorpio']};
+const EXALT={Sun:'Aries',Moon:'Taurus',Mercury:'Virgo',Venus:'Pisces',Mars:'Capricorn',Jupiter:'Cancer',Saturn:'Libra'};
+const PRIMARY={Aries:'Mars',Taurus:'Venus',Gemini:'Mercury',Cancer:'Moon',Leo:'Sun',Virgo:'Mercury',Libra:'Venus',Scorpio:'Pluto',Sagittarius:'Jupiter',Capricorn:'Saturn',Aquarius:'Uranus',Pisces:'Neptune'};
+const oppSign=s=>SIGN[(SIGN.indexOf(s)+6)%12];
+function dignity(planet,sign){
+  if((RULES_SIGN[planet]||[]).includes(sign))return{score:5,name:'rulership'};
+  if(EXALT[planet]===sign)return{score:4,name:'exaltation'};
+  if((RULES_SIGN[planet]||[]).map(oppSign).includes(sign))return{score:-5,name:'detriment'};
+  if(EXALT[planet]&&oppSign(EXALT[planet])===sign)return{score:-4,name:'fall'};
+  return{score:0,name:'peregrine'};
+}
+const PLANET_PROFILE={
+  Sun:{business:['brand','leadership','signature offers'],partners:['executives','founders'],env:['stages','prominent spaces'],colors:['gold','orange'],numbers:[1],materials:['gold'],habits:['stay visible','decide fast'],strengths:['authority','presence'],obstacles:['ego','overexposure']},
+  Moon:{business:['audience','community','retainers'],partners:['clients','the public'],env:['home','water','intimate rooms'],colors:['silver','white'],numbers:[2],materials:['silver','pearl'],habits:['nurture','listen'],strengths:['intuition','loyalty'],obstacles:['moodiness','over-attachment']},
+  Mercury:{business:['outreach','copy','sales','contracts','content'],partners:['agents','writers','dealmakers'],env:['offices','markets','online'],colors:['yellow'],numbers:[5],materials:['mixed metals'],habits:['communicate','negotiate'],strengths:['agility','wit'],obstacles:['scattered','overthinking']},
+  Venus:{business:['photography','design','partnerships','luxury'],partners:['collaborators','patrons'],env:['studios','galleries'],colors:['green','rose'],numbers:[6],materials:['copper'],habits:['charm','curate'],strengths:['taste','relationships'],obstacles:['indulgence','people-pleasing']},
+  Mars:{business:['production','lead gen','closing'],partners:['operators','closers'],env:['sets','field','gym'],colors:['red'],numbers:[9],materials:['iron','steel'],habits:['initiate','push'],strengths:['drive','courage'],obstacles:['haste','conflict']},
+  Jupiter:{business:['pitching','networking','expansion','high-ticket'],partners:['mentors','investors'],env:['travel','institutions'],colors:['royal blue','purple'],numbers:[3],materials:['tin'],habits:['expand','teach'],strengths:['optimism','scale'],obstacles:['overreach','excess']},
+  Saturn:{business:['systems','finance','long contracts','infrastructure'],partners:['authorities','CFOs'],env:['structured offices'],colors:['black','charcoal'],numbers:[8],materials:['lead'],habits:['discipline','plan'],strengths:['endurance','structure'],obstacles:['delay','pessimism']},
+  Uranus:{business:['product','tech','automation'],partners:['engineers','innovators'],env:['labs','networks'],colors:['electric blue'],numbers:[4],materials:['aluminum'],habits:['experiment'],strengths:['innovation'],obstacles:['instability']},
+  Neptune:{business:['creative direction','film','brand mystique'],partners:['artists'],env:['water','cinema','studios'],colors:['sea green','violet'],numbers:[7],materials:['glass'],habits:['imagine'],strengths:['vision'],obstacles:['illusion','escapism']},
+  Pluto:{business:['strategy','negotiation','high-stakes deals'],partners:['power players'],env:['private rooms'],colors:['black','crimson'],numbers:[0],materials:['obsidian'],habits:['go deep','take leverage'],strengths:['intensity','control'],obstacles:['obsession','power struggles']}};
+function natalAspects(){
+  const pts=Object.assign({},NATAL.planets,{Ascendant:NATAL.asc,Midheaven:NATAL.mc}),names=Object.keys(pts),out=[];
+  for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){let d=Math.abs(norm(pts[names[i]]-pts[names[j]]));if(d>180)d=360-d;
+    for(const a of ASPECTS){const o=Math.abs(d-a[1]);if(o<=a[2]){out.push({a:names[i],b:names[j],type:a[0],orb:+o.toFixed(2)});break;}}}
+  return out;}
+const HARMW={Trine:8,Sextile:5,Conjunction:3,Square:-7,Opposition:-6};
+function natalBlueprint(){
+  const asc=SIGN[NATAL.ascSign],ruler=PRIMARY[asc],na=natalAspects(),info={};
+  BODIES.forEach(b=>{const sign=signOf(NATAL.planets[b]),house=houseOf(NATAL.planets[b]),dg=dignity(b,sign),myA=na.filter(x=>x.a===b||x.b===b);
+    const harmony=myA.reduce((s,x)=>s+(HARMW[x.type]||0),0),ang=[1,4,7,10].includes(house)?3:[2,5,8,11].includes(house)?1:0;
+    const strength=+(dg.score*2+ang+(b===ruler?2:0)+myA.length*0.5).toFixed(1);
+    info[b]={planet:b,sign,house,dignity:dg,harmony,strength,aspects:myA.length,angular:ang>0};});
+  const byStrength=BODIES.map(b=>info[b]).sort((a,b)=>b.strength-a.strength);
+  const byHarmony=BODIES.map(b=>info[b]).sort((a,b)=>b.harmony-a.harmony);
+  const challenging=BODIES.map(b=>info[b]).filter(x=>x.dignity.score<0||x.harmony<=-6).sort((a,b)=>a.harmony-b.harmony).slice(0,3);
+  const wealth=[2,8,10,11].map(h=>{const si=(NATAL.ascSign+h-1)%12,sign=SIGN[si],rl=PRIMARY[sign];
+    return{house:h,sign,ruler:rl,rulerInfo:info[rl],planetsIn:BODIES.filter(b=>houseOf(NATAL.planets[b])===h),
+      label:({2:'Earned income & resources',8:'Investments, other people\u2019s money, debt',10:'Career, public standing, authority',11:'Networks, audiences, big payoffs'})[h]};});
+  const key=[...new Set([byStrength[0].planet,byStrength[1].planet,byStrength[2].planet,...wealth.map(w=>w.ruler)])];
+  const industries=[...new Set(key.flatMap(p=>(PLANET_PROFILE[p]||{}).business||[]))];
+  const resources=[...new Set(key.flatMap(p=>[].concat((PLANET_PROFILE[p]||{}).materials||[],(PLANET_PROFILE[p]||{}).colors||[])))];
+  return{asc,ruler,rulerInfo:info[ruler],info,byStrength,byHarmony,challenging,wealth,industries,resources,
+    methodology:'Strength = essential dignity (ruler/exaltation vs detriment/fall) weighted x2, plus accidental dignity (angular house, being chart ruler) and aspect activity. Harmony = the sum of that planet\u2019s natal aspects (trine +8, sextile +5, conjunction +3, square -7, opposition -6). Strength is how empowered a planet is to act; harmony is how smoothly it works with the rest of the chart. Ranked separately on purpose.'};}
+function upcoming(days,rules){days=days||30;rules=rules||DEFAULT_RULES;const base=new Date();base.setHours(12,0,0,0);const list=[];
+  for(let i=0;i<days;i++){const d=new Date(base);d.setDate(base.getDate()+i);const s=scoreDay(d,rules);list.push({date:isoDay(d),overall:s.overall,scores:s.scores,label:d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})});}
+  const top=list.slice().sort((a,b)=>b.overall-a.overall).slice(0,5);
+  const domains=[{name:'Closing & money',cats:['closing','negotiations','revenue','financial']},{name:'Outreach & sales',cats:['coldoutreach','warmfollowups','salescalls']},{name:'Content & shoots',cats:['creative','photography','social']},{name:'Pitching & growth',cats:['pitching','networking','partnerships']}].map(g=>{let best=null;list.forEach(x=>{const v=Math.round(g.cats.reduce((s,c)=>s+x.scores[c],0)/g.cats.length);if(!best||v>best.v)best={v,date:x.date,label:x.label};});return{name:g.name,best};});
+  return{top,domains};}
 window.UTS_ALIGN={NATAL,SIGN,CATS,CATLABEL,DEFAULT_RULES,BIRTH,
-  scoreDay,positions,moon,isoDay,signOf,signDeg,houseOf,
+  scoreDay,positions,moon,isoDay,signOf,signDeg,houseOf,dignity,natalBlueprint,upcoming,planetProfile:PLANET_PROFILE,
   natalList:()=>BODIES.map(b=>({body:b,sign:signOf(NATAL.planets[b]),deg:signDeg(NATAL.planets[b]).toFixed(1),house:houseOf(NATAL.planets[b])})).concat([{body:'Ascendant',sign:signOf(NATAL.asc),deg:signDeg(NATAL.asc).toFixed(1),house:1},{body:'Midheaven',sign:signOf(NATAL.mc),deg:signDeg(NATAL.mc).toFixed(1),house:10}])};
 })();
