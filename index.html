@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#e0a400">
 <title>UTS CRM</title>
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192-gold.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -348,7 +348,7 @@ a:hover{text-decoration:underline}
   <div class="gate-card">
     <img class="sun" id="gateSun" alt="UTS">
     <h1>UTS CRM</h1>
-    <p id="gateSub">Alicia Waldner · Under The Sun Studios</p>
+    <p id="gateSub">Under The Sun Studios</p>
     <div id="gateForm">
       <div class="field"><input type="email" id="gEmail" placeholder="Email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email"></div>
       <div class="field"><input type="password" id="gPass" placeholder="Password" autocomplete="current-password"></div>
@@ -472,8 +472,8 @@ a:hover{text-decoration:underline}
         <p class="sub">Who this CRM is for, and where emails + invites go.</p>
         <div style="margin-top:14px">
           <div class="row">
-            <div class="field"><label>Client name</label><input id="sClientName" placeholder="Alicia Waldner"></div>
-            <div class="field"><label>Client email</label><input id="sClientEmail" type="email" placeholder="alicia@example.com"></div>
+            <div class="field"><label>Client name</label><input id="sClientName" placeholder="Client name"></div>
+            <div class="field"><label>Client email</label><input id="sClientEmail" type="email" placeholder="name@example.com"></div>
           </div>
           <div class="field"><label>Client color theme</label><input id="sColor" type="color" value="#e0a400" style="width:120px;height:44px;border-radius:12px;border:1px solid var(--line2);padding:4px;background:#fff"></div>
           <div class="row">
@@ -705,8 +705,8 @@ function renderDashboard(){
 }
 function dCli(name,email,color){return {settings:{clientName:name,clientEmail:email,studioName:'Under The Sun Studios',studioEmail:'cody@utsmedia.agency',relay:'',color},ideas:[],projects:[],reviews:[],deliverables:[],calEntries:[]};}
 function seedMulti(){
-  const al=dCli('Alicia Waldner','aw@aliciawaldner.com','#e0a400');
-  al.ideas=[{id:uid4(),title:'Brand story film',notes:'60-90s cinematic hero piece on who Alicia is and who she serves.',links:['https://instagram.com/reel/example'],supplies:[{name:'lav mic',got:false},{name:'key light',got:false}],createdAt:Date.now(),converted:false},
+  const al=dCli('Sample Client','client@example.com','#e0a400');
+  al.ideas=[{id:uid4(),title:'Brand story film',notes:'60-90s cinematic hero piece on who the client is and who they serve.',links:['https://instagram.com/reel/example'],supplies:[{name:'lav mic',got:false},{name:'key light',got:false}],createdAt:Date.now(),converted:false},
     {id:uid4(),title:'Monthly reel batch',notes:'Batch 6 short-form reels in one shoot day.',links:[],supplies:[],createdAt:Date.now()-8e6,converted:false}];
   const d=new Date();d.setDate(d.getDate()+5);
   al.projects=[{id:uid4(),title:'Brand Content Day (6 reels)',price:3000,date:d.toISOString().slice(0,10),time:'10:00',dur:8,notes:'Full shoot day.',stage:2,videos:[
@@ -719,7 +719,7 @@ function seedMulti(){
   const h1=new Date();h1.setDate(h1.getDate()+1);
   h.ideas=[{id:uid4(),title:'Monthly content shoot',notes:'Example second client so you can see tab switching.',links:[],supplies:[],createdAt:Date.now(),converted:false}];
   h.projects=[{id:uid4(),title:'Content day',price:1200,date:h1.toISOString().slice(0,10),time:'09:00',dur:4,notes:'',stage:1,videos:[{id:uid4(),name:'Promo reel',kind:'video',stage:1}],supplies:[],links:[],createdAt:Date.now()}];
-  return {__v:DEMO_SEED,roster:[{id:'alicia',name:'Alicia Waldner',color:'#e0a400',email:'aw@aliciawaldner.com'},{id:'sample',name:'Sample Client',color:'#0ea5a4',email:'client@email.com'}],data:{alicia:al,sample:h}};
+  return {__v:DEMO_SEED,roster:[{id:'alicia',name:'Sample Client',color:'#e0a400',email:'client@example.com'},{id:'sample',name:'Sample Client 2',color:'#0ea5a4',email:'client2@example.com'}],data:{alicia:al,sample:h}};
 }
 let LIVE=false, db=null, auth=null, uid=null, DEMO=false;
 let applyingSnap=false;
@@ -837,8 +837,8 @@ async function liveOwnerBoot(email){
   let snap=null;try{snap=await db.collection('crm').get();}catch(e){console.warn('owner load',e);}
   (snap?snap.docs:[]).forEach(doc=>{ if(doc.id==='_index')return; const d=doc.data()||{}; const data=blankClient(); KEYS.forEach(k=>{try{if(d[k]!==undefined)data[k]=JSON.parse(d[k]);}catch(e){}}); MULTI.data[doc.id]=data; tsByClient[doc.id]={};KEYS.forEach(k=>tsByClient[doc.id][k]=d['_ts_'+k]||0); MULTI.roster.push({id:doc.id,name:d.clientName||data.settings.clientName||'Client',color:d.color||data.settings.color||'#e0a400',email:d.clientEmail||data.settings.clientEmail||''}); });
   let ws=MULTI.roster.find(r=>r.id===WORKSPACE);
-  if(ws){ if(!ws.email)ws.email='aw@aliciawaldner.com'; if(!ws.name||ws.name==='Client')ws.name='Alicia Waldner'; if(!ws.color)ws.color='#e0a400'; }
-  if(MULTI.roster.length===0){ MULTI.data[WORKSPACE]=blankClient();MULTI.data[WORKSPACE].settings.clientName='Alicia Waldner';MULTI.data[WORKSPACE].settings.clientEmail='aw@aliciawaldner.com';MULTI.roster.push({id:WORKSPACE,name:'Alicia Waldner',color:'#e0a400',email:'aw@aliciawaldner.com'}); }
+  if(ws){ if(!ws.name)ws.name='Client'; if(!ws.color)ws.color='#e0a400'; }
+  if(MULTI.roster.length===0){ MULTI.data[WORKSPACE]=blankClient();MULTI.data[WORKSPACE].settings.clientName='Client';MULTI.roster.push({id:WORKSPACE,name:'Client',color:'#e0a400',email:''}); }
   MULTI.roster.forEach(r=>{saveMeta(r.id);subscribeDoc(r.id);});
   state=MULTI.data[MULTI.roster[0].id];activeClient='dashboard';
   bootApp();
@@ -1369,9 +1369,9 @@ document.getElementById('ov').addEventListener('click',e=>{if(e.target.id==='ov'
    DEMO SEED (first client: Cindy Gallo)
 ========================================================= */
 function seedDemo(){
-  state.settings={clientName:'Alicia Waldner',clientEmail:'alicia@example.com',studioName:'Under The Sun Studios',studioEmail:'cody@utsmedia.agency',relay:''};
+  state.settings={clientName:'Sample Client',clientEmail:'client@example.com',studioName:'Under The Sun Studios',studioEmail:'cody@utsmedia.agency',relay:''};
   state.ideas=[
-    {id:uid4(),title:'Brand story film',notes:'60-90s cinematic hero piece on who Alicia is and who she serves. Warm, premium tone.',links:['https://instagram.com/reel/example'],supplies:[{name:'lav mic',got:false},{name:'key light',got:false}],createdAt:Date.now(),converted:false},
+    {id:uid4(),title:'Brand story film',notes:'60-90s cinematic hero piece on who the client is and who they serve. Warm, premium tone.',links:['https://instagram.com/reel/example'],supplies:[{name:'lav mic',got:false},{name:'key light',got:false}],createdAt:Date.now(),converted:false},
     {id:uid4(),title:'Monthly reel batch',notes:'Batch 6 short-form reels in one shoot day to cover the month of content.',links:[],supplies:[],createdAt:Date.now()-8e6,converted:false}
   ];
   const d=new Date();d.setDate(d.getDate()+5);

@@ -1,5 +1,5 @@
 /* UTS Client CRM service worker */
-const CACHE_VERSION = "uts-crm-v30";
+const CACHE_VERSION = "uts-crm-v31";
 const ASSETS = [
   './',
   './index.html',
@@ -7,8 +7,8 @@ const ASSETS = [
   './alignui.js',
   './lib/astronomy.min.js',
   './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-192-gold.png',
+  './icons/icon-512-gold.png'
 ];
 
 self.addEventListener('install', e => {
